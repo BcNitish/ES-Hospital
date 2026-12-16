@@ -90,11 +90,11 @@ To run the project in your local environment, follow these steps:
 
 <table>
   <tr>
-    <td align="center"><img src="demo/01-login.png" width="100%"><br><sub>Staff Sign In</sub></td>
-    <td align="center"><img src="demo/02-staff-signup.png" width="100%"><br><sub>Staff Registration &amp; Password Strength Meter</sub></td>
+    <td align="center"><img src="demo/01-login.png" alt="ES Hospital Staff Sign In" width="100%"><br><sub>Staff Sign In</sub></td>
+    <td align="center"><img src="demo/02-staff-signup.png" alt="ES Hospital Staff Registration and Password Strength Meter" width="100%"><br><sub>Staff Registration &amp; Password Strength Meter</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="demo/03-admin-dashboard.png" width="100%"><br><sub>Admin Dashboard — Live KPIs &amp; Quick Access</sub></td>
-    <td align="center"><img src="demo/04-admin-charts.png" width="100%"><br><sub>Admin Dashboard — Activity &amp; Department Workload Charts</sub></td>
+    <td align="center"><img src="demo/03-admin-dashboard.png" alt="ES Hospital Admin Dashboard Live KPIs and Quick Access" width="100%"><br><sub>Admin Dashboard — Live KPIs &amp; Quick Access</sub></td>
+    <td align="center"><img src="demo/04-admin-charts.png" alt="ES Hospital Admin Dashboard Activity and Department Workload Charts" width="100%"><br><sub>Admin Dashboard — Activity &amp; Department Workload Charts</sub></td>
   </tr>
 </table>

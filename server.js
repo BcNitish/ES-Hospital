@@ -1052,8 +1052,8 @@ async function getPatientPortalRecords(req, res) {
 async function createStaffSession(req, res) {
   enforceRateLimit(req, 'login', {
     windowMs: 15 * 60 * 1000,
-    maxLocal: 60,
-    maxRemote: 20,
+    maxLocal: 600,
+    maxRemote: 120,
     message: 'Too many sign-in attempts. Try again later.'
   });
   const { app, user } = await verifyRequestUser(req);
@@ -1887,7 +1887,7 @@ async function deleteStaff(req, res) {
 
 function routeApi(req, res, pathname) {
   if (pathname === '/api/firebase-config' && req.method === 'GET') {
-    enforceRateLimit(req, 'firebase-config', { windowMs: 15 * 60 * 1000, maxLocal: 300, maxRemote: 120 });
+    enforceRateLimit(req, 'firebase-config', { windowMs: 15 * 60 * 1000, maxLocal: 2000, maxRemote: 400 });
     sendJson(res, 200, {
       apiKey: envValue('FIREBASE_API_KEY'),
       authDomain: envValue('FIREBASE_AUTH_DOMAIN'),

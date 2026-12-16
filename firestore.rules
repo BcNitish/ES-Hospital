@@ -1,6 +1,23 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isNonEmptyStr(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function optStr(data, field, maxLen) {
+      return !(field in data) || isStr(data[field], maxLen);
+    }
+
+    function optNum(data, field, minVal, maxVal) {
+      return !(field in data)
+        || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
     function isStaff() {
       return request.auth != null
         && request.auth.token.staff == true
@@ -29,16 +46,83 @@ service cloud.firestore {
       return hasAnyRole(['admin', 'doctor']);
     }
 
+    function labWorkflowRoles() {
+      return hasAnyRole(['admin', 'labtech']);
+    }
+
+    function isPatientUser() {
+      return request.auth != null
+        && request.auth.token.get('staff', false) != true
+        && request.auth.token.email_verified == true;
+    }
+
+    function ownsPatientDoc(patData) {
+      return isPatientUser()
+        && patData.get('portalUid', '') == request.auth.uid
+        && patData.get('portalAccess', '') == 'active';
+    }
+
+    function isLinkedPatientMrn(mrn) {
+      return isPatientUser()
+        && isNonEmptyStr(mrn, 64)
+        && exists(/databases/$(database)/documents/patients/$(mrn))
+        && get(/databases/$(database)/documents/patients/$(mrn)).data.get('portalUid', '') == request.auth.uid
+        && get(/databases/$(database)/documents/patients/$(mrn)).data.get('portalAccess', '') == 'active';
+    }
+
+    function validStaffWrite(data) {
+      return isNonEmptyStr(data.name, 120)
+        && isNonEmptyStr(data.email, 254)
+        && data.role in ['admin', 'doctor', 'receptionist', 'labtech', 'pending']
+        && data.status in ['active', 'inactive', 'pending', 'rejected']
+        && optStr(data, 'uid', 128)
+        && optStr(data, 'id', 64)
+        && optStr(data, 'staffId', 64)
+        && optStr(data, 'dept', 120)
+        && optStr(data, 'joinedDate', 32)
+        && optNum(data, 'sessionVersion', 0, 1000000);
+    }
+
+    function validPatientFields(data) {
+      return isNonEmptyStr(data.mrn, 64)
+        && isNonEmptyStr(data.name, 120)
+        && optStr(data, 'patientId', 64)
+        && optStr(data, 'email', 254)
+        && optStr(data, 'phone', 40)
+        && optStr(data, 'gender', 32)
+        && optStr(data, 'bloodGroup', 16)
+        && optStr(data, 'address', 500)
+        && optStr(data, 'emergencyContact', 240)
+        && optStr(data, 'department', 120)
+        && optStr(data, 'doctor', 120)
+        && optStr(data, 'doctorId', 64)
+        && optStr(data, 'condition', 500)
+        && optStr(data, 'status', 64)
+        && optStr(data, 'admissionDate', 32)
+        && optStr(data, 'createdAt', 64)
+        && optNum(data, 'age', 0, 150);
+    }
+
     match /staff/{staffId} {
       allow read: if isAdmin()
         || (isStaff() && (staffId == request.auth.uid || resource.data.uid == request.auth.uid));
-      allow create, update, delete: if isAdmin();
+      allow create: if isAdmin()
+        && staffId != request.auth.uid
+        && validStaffWrite(request.resource.data);
+      allow update: if isAdmin()
+        && validStaffWrite(request.resource.data)
+        && (staffId != request.auth.uid
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'role', 'status', 'sessionVersion', 'uid'
+          ]));
+      allow delete: if isAdmin() && staffId != request.auth.uid;
     }
 
     match /patients/{patientId} {
-      allow read: if isStaff();
+      allow read: if patientCareRoles() || ownsPatientDoc(resource.data);
       allow delete: if patientCareRoles();
       allow create: if patientCareRoles()
+        && validPatientFields(request.resource.data)
         && !request.resource.data.keys().hasAny([
           'portalUid',
           'portalAccess',
@@ -46,6 +130,8 @@ service cloud.firestore {
           'portalInvitationExpiresAt'
         ]);
       allow update: if patientCareRoles()
+        && validPatientFields(request.resource.data)
+        && request.resource.data.mrn == resource.data.mrn
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'portalUid',
           'portalAccess',
@@ -55,72 +141,268 @@ service cloud.firestore {
     }
 
     match /appointments/{appointmentId} {
-      allow read: if patientCareRoles();
-      allow create, update, delete: if hasAnyRole(['admin', 'receptionist']);
+      allow read: if patientCareRoles() || isLinkedPatientMrn(resource.data.mrn);
+      allow create: if hasAnyRole(['admin', 'receptionist'])
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.mrn, 64)
+        && isNonEmptyStr(request.resource.data.patientName, 120)
+        && isNonEmptyStr(request.resource.data.status, 64)
+        && optStr(request.resource.data, 'patientId', 64)
+        && optStr(request.resource.data, 'doctorId', 64)
+        && optStr(request.resource.data, 'doctorName', 120)
+        && optStr(request.resource.data, 'dept', 120)
+        && optStr(request.resource.data, 'time', 32)
+        && optStr(request.resource.data, 'date', 32)
+        && optStr(request.resource.data, 'type', 120)
+        && optStr(request.resource.data, 'createdAt', 64);
+      allow update: if hasAnyRole(['admin', 'receptionist'])
+        && isNonEmptyStr(request.resource.data.status, 64)
+        && request.resource.data.mrn == resource.data.mrn;
+      allow delete: if hasAnyRole(['admin', 'receptionist']);
     }
 
     match /departments/{departmentId} {
       allow read: if isStaff();
-      allow create, update, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.name, 120)
+        && isNonEmptyStr(request.resource.data.code, 32)
+        && optStr(request.resource.data, 'head', 120)
+        && optNum(request.resource.data, 'wardCount', 0, 1000)
+        && optNum(request.resource.data, 'staffCount', 0, 10000)
+        && optNum(request.resource.data, 'capacity', 0, 10000)
+        && optNum(request.resource.data, 'occupied', 0, 10000);
+      allow delete: if isAdmin();
     }
 
     match /diagnoses/{diagnosisId} {
-      allow read, create, update, delete: if clinicalRoles();
+      allow read: if clinicalRoles() || isLinkedPatientMrn(resource.data.mrn);
+      allow create, update: if clinicalRoles()
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.mrn, 64)
+        && isNonEmptyStr(request.resource.data.patientName, 120)
+        && isNonEmptyStr(request.resource.data.condition, 500)
+        && optStr(request.resource.data, 'patientId', 64)
+        && optStr(request.resource.data, 'icdCode', 32)
+        && optStr(request.resource.data, 'category', 120)
+        && optStr(request.resource.data, 'severity', 64)
+        && optStr(request.resource.data, 'date', 32)
+        && optStr(request.resource.data, 'doctor', 120)
+        && optStr(request.resource.data, 'notes', 5000);
+      allow delete: if clinicalRoles();
     }
 
     match /prescriptions/{prescriptionId} {
-      allow read, create, update, delete: if clinicalRoles();
+      allow read: if clinicalRoles() || isLinkedPatientMrn(resource.data.mrn);
+      allow create: if clinicalRoles()
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.mrn, 64)
+        && isNonEmptyStr(request.resource.data.patientName, 120)
+        && isNonEmptyStr(request.resource.data.medication, 240)
+        && isNonEmptyStr(request.resource.data.status, 64)
+        && optStr(request.resource.data, 'patientId', 64)
+        && optStr(request.resource.data, 'dosage', 120)
+        && optStr(request.resource.data, 'frequency', 120)
+        && optStr(request.resource.data, 'duration', 120)
+        && optStr(request.resource.data, 'doctor', 120)
+        && optStr(request.resource.data, 'date', 32)
+        && optStr(request.resource.data, 'notes', 5000);
+      allow update: if clinicalRoles()
+        && isNonEmptyStr(request.resource.data.status, 64)
+        && request.resource.data.mrn == resource.data.mrn
+        && optStr(request.resource.data, 'notes', 5000);
+      allow delete: if clinicalRoles();
     }
 
     match /lab_requests/{labRequestId} {
-      allow read, create, update, delete: if hasAnyRole(['admin', 'doctor', 'labtech']);
+      allow read: if hasAnyRole(['admin', 'doctor', 'labtech']) || isLinkedPatientMrn(resource.data.mrn);
+      allow create: if clinicalRoles()
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.mrn, 64)
+        && isNonEmptyStr(request.resource.data.patientName, 120)
+        && isNonEmptyStr(request.resource.data.testName, 240)
+        && isNonEmptyStr(request.resource.data.status, 64)
+        && optStr(request.resource.data, 'patientId', 64)
+        && optStr(request.resource.data, 'urgency', 64)
+        && optStr(request.resource.data, 'date', 32)
+        && optStr(request.resource.data, 'doctor', 120)
+        && optStr(request.resource.data, 'department', 120)
+        && optStr(request.resource.data, 'specimen', 120)
+        && optStr(request.resource.data, 'notes', 5000);
+      allow update: if clinicalRoles()
+        || (labWorkflowRoles()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'status', 'result', 'resultFlag', 'resultNotes'
+          ])
+          && isNonEmptyStr(request.resource.data.status, 64)
+          && optStr(request.resource.data, 'result', 500)
+          && optStr(request.resource.data, 'resultFlag', 64)
+          && optStr(request.resource.data, 'resultNotes', 5000));
+      allow delete: if clinicalRoles();
     }
 
     match /lab_samples/{sampleId} {
-      allow read, create, update, delete: if hasAnyRole(['admin', 'doctor', 'labtech']);
+      allow read: if hasAnyRole(['admin', 'doctor', 'labtech']);
+      allow create: if labWorkflowRoles()
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.sampleId, 64)
+        && isNonEmptyStr(request.resource.data.patient, 120)
+        && isNonEmptyStr(request.resource.data.testName, 240)
+        && isNonEmptyStr(request.resource.data.status, 64)
+        && optStr(request.resource.data, 'location', 120)
+        && optStr(request.resource.data, 'notes', 2000)
+        && optStr(request.resource.data, 'mrn', 64)
+        && optStr(request.resource.data, 'createdAt', 64);
+      allow update: if labWorkflowRoles()
+        && isNonEmptyStr(request.resource.data.status, 64)
+        && optStr(request.resource.data, 'notes', 2000);
+      allow delete: if labWorkflowRoles();
     }
 
     match /lab_results/{resultId} {
-      allow read, create, update, delete: if hasAnyRole(['admin', 'doctor', 'labtech']);
+      allow read: if hasAnyRole(['admin', 'doctor', 'labtech']);
+      allow create, update: if labWorkflowRoles()
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.requestId, 64)
+        && isNonEmptyStr(request.resource.data.value, 500)
+        && isNonEmptyStr(request.resource.data.status, 64)
+        && optStr(request.resource.data, 'flag', 64)
+        && optStr(request.resource.data, 'reference', 240)
+        && optStr(request.resource.data, 'patientName', 120)
+        && optStr(request.resource.data, 'testName', 240)
+        && optStr(request.resource.data, 'notes', 5000)
+        && optStr(request.resource.data, 'createdAt', 64);
+      allow delete: if labWorkflowRoles();
     }
 
     match /lab_reports/{reportId} {
-      allow read, create, update, delete: if hasAnyRole(['admin', 'doctor', 'labtech']);
+      allow read: if hasAnyRole(['admin', 'doctor', 'labtech'])
+        || ('mrn' in resource.data && isLinkedPatientMrn(resource.data.mrn));
+      allow create, update: if labWorkflowRoles()
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.patient, 120)
+        && isNonEmptyStr(request.resource.data.testName, 240)
+        && isNonEmptyStr(request.resource.data.status, 64)
+        && optNum(request.resource.data, 'version', 1, 1000)
+        && optNum(request.resource.data, 'fileSize', 0, 10485760)
+        && optStr(request.resource.data, 'fileName', 255)
+        && optStr(request.resource.data, 'fileType', 120)
+        && optStr(request.resource.data, 'fileUrl', 2048)
+        && optStr(request.resource.data, 'storagePath', 512)
+        && optStr(request.resource.data, 'fileDataUrl', 900000)
+        && optStr(request.resource.data, 'mrn', 64)
+        && optStr(request.resource.data, 'createdAt', 64);
+      allow delete: if labWorkflowRoles();
     }
 
     match /reports/{reportId} {
-      allow read, create, update, delete: if clinicalRoles();
+      allow read: if clinicalRoles() || isLinkedPatientMrn(resource.data.mrn);
+      allow create, update: if clinicalRoles()
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.mrn, 64)
+        && isNonEmptyStr(request.resource.data.patientName, 120)
+        && isNonEmptyStr(request.resource.data.title, 240)
+        && isNonEmptyStr(request.resource.data.status, 64)
+        && optStr(request.resource.data, 'patientId', 64)
+        && optStr(request.resource.data, 'type', 120)
+        && optStr(request.resource.data, 'doctor', 120)
+        && optStr(request.resource.data, 'date', 32)
+        && optStr(request.resource.data, 'summary', 10000)
+        && optStr(request.resource.data, 'findings', 10000)
+        && optStr(request.resource.data, 'plan', 10000);
+      allow delete: if clinicalRoles();
     }
 
     match /medical_reports/{reportId} {
-      allow read, create, update, delete: if clinicalRoles();
+      allow read: if clinicalRoles() || isLinkedPatientMrn(resource.data.mrn);
+      allow create, update: if clinicalRoles()
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.mrn, 64)
+        && isNonEmptyStr(request.resource.data.patientName, 120)
+        && isNonEmptyStr(request.resource.data.title, 240)
+        && isNonEmptyStr(request.resource.data.status, 64)
+        && optStr(request.resource.data, 'patientId', 64)
+        && optStr(request.resource.data, 'type', 120)
+        && optStr(request.resource.data, 'doctor', 120)
+        && optStr(request.resource.data, 'date', 32)
+        && optStr(request.resource.data, 'summary', 10000)
+        && optStr(request.resource.data, 'findings', 10000)
+        && optStr(request.resource.data, 'plan', 10000);
+      allow delete: if clinicalRoles();
     }
 
     match /encounter_notes/{noteId} {
-      allow read, create, update, delete: if clinicalRoles();
+      allow read: if clinicalRoles() || isLinkedPatientMrn(resource.data.mrn);
+      allow create: if clinicalRoles()
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.mrn, 64)
+        && isNonEmptyStr(request.resource.data.title, 240)
+        && isNonEmptyStr(request.resource.data.content, 10000)
+        && request.resource.data.actorUid == request.auth.uid
+        && optStr(request.resource.data, 'patientId', 64)
+        && optStr(request.resource.data, 'type', 64)
+        && optStr(request.resource.data, 'date', 32)
+        && optStr(request.resource.data, 'doctor', 120)
+        && optStr(request.resource.data, 'createdAt', 64);
+      allow update, delete: if clinicalRoles();
     }
 
     match /notifications/{notificationId} {
-      allow read, create, update: if isStaff();
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.category, 64)
+        && isNonEmptyStr(request.resource.data.title, 200)
+        && isStr(request.resource.data.desc, 1000)
+        && request.resource.data.readBy is list
+        && request.resource.data.dismissedBy is list
+        && optStr(request.resource.data, 'link', 120)
+        && optStr(request.resource.data, 'createdAt', 64)
+        && (!('actorUid' in request.resource.data) || request.resource.data.actorUid == request.auth.uid);
+      allow update: if isAdmin()
+        || (isStaff()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readBy', 'dismissedBy'])
+          && request.resource.data.readBy is list
+          && request.resource.data.dismissedBy is list);
       allow delete: if isAdmin();
     }
 
     match /ai_search_history/{entryId} {
       allow read, delete: if isStaff() && resource.data.uid == request.auth.uid;
-      allow create, update: if isStaff() && request.resource.data.uid == request.auth.uid;
+      allow create, update: if isStaff()
+        && request.resource.data.uid == request.auth.uid
+        && isNonEmptyStr(request.resource.data.id, 64)
+        && isNonEmptyStr(request.resource.data.createdAt, 64)
+        && optStr(request.resource.data, 'query', 500)
+        && optStr(request.resource.data, 'mrn', 64)
+        && optStr(request.resource.data, 'diagnosis', 240);
     }
 
     match /audit_logs/{logId} {
       allow create: if isStaff()
         && request.resource.data.actorUid == request.auth.uid
-        && request.resource.data.actorRole == request.auth.token.role;
+        && request.resource.data.actorRole == request.auth.token.role
+        && isNonEmptyStr(request.resource.data.action, 64)
+        && isNonEmptyStr(request.resource.data.module, 120)
+        && isStr(request.resource.data.details, 2000)
+        && isNonEmptyStr(request.resource.data.timestamp, 64)
+        && optStr(request.resource.data, 'actorName', 120)
+        && optStr(request.resource.data, 'targetMrn', 64);
       allow read: if isAdmin();
       allow update, delete: if false;
     }
 
+    match /_system/health_check {
+      allow read: if isStaff();
+      allow create, update: if isStaff()
+        && request.resource.data.keys().hasOnly([
+          'timestamp', 'clientTime', 'status', 'app', 'seededAt', 'version', 'projectId'
+        ]);
+      allow delete: if false;
+    }
+
     match /_system/{documentId} {
-      allow read, create, update: if isStaff();
-      allow delete: if isAdmin();
+      allow read, write: if false;
     }
 
     match /_admin_invitations/{tokenId} {

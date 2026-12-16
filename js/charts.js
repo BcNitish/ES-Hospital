@@ -621,10 +621,11 @@
         }
         renderLiveActivity(role, { apts, patients });
       } else if (role === 'labtech') {
+        const withTimeout = window.ESH_Firebase.withTimeout || ((p) => p);
         const [reqSnap, smpSnap, resSnap] = await Promise.all([
-          db.collection('lab_requests').get(),
-          db.collection('lab_samples').get(),
-          db.collection('lab_results').get()
+          withTimeout(db.collection('lab_requests').get(), 12000, 'Lab requests chart query timed out.'),
+          withTimeout(db.collection('lab_samples').get(), 12000, 'Lab samples chart query timed out.'),
+          withTimeout(db.collection('lab_results').get(), 12000, 'Lab results chart query timed out.')
         ]);
         const reqs = [];
         reqSnap.forEach((d) => reqs.push(d.data()));

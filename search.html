@@ -76,6 +76,7 @@
   let staffIndex = [];
   let labIndex = [];
   let isSearchingInit = false;
+  let hasLoadedIndices = false;
 
   async function initSearchIndices() {
     if (isSearchingInit || !window.ESH_Firebase) return;
@@ -94,6 +95,7 @@
           staffIndex = await window.ESH_Firebase.Staff.getAll();
         }
       }
+      hasLoadedIndices = true;
     } catch (e) {
       console.warn('Search index load warning:', e);
     } finally {
@@ -249,7 +251,9 @@
   });
 
   document.addEventListener('DOMContentLoaded', initSearchIndices);
-  window.addEventListener('esh-firebase-state-changed', initSearchIndices);
+  window.addEventListener('esh-firebase-state-changed', (e) => {
+    if (!hasLoadedIndices && e?.detail?.initialized) initSearchIndices();
+  });
 </script>
 </body>
 </html>

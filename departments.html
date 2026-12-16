@@ -117,9 +117,6 @@
   }
 
   let deptsList = [];
-  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[char]);
 
   async function loadDepartments() {
     if (loadDepartments._inFlight) return;

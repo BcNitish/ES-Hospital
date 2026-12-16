@@ -365,16 +365,6 @@
     location.replace('dashboard.html');
   }
 
-  function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, character => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    })[character]);
-  }
-
   let allPatients = [];
   let currentPage = 1;
   let editingPatientMrn = null;

@@ -93,9 +93,6 @@
 
     let isLoadingLogs = false;
     let hasLoadedAuditLogs = false;
-    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    })[char]);
 
     async function loadAuditLogs() {
       if (isLoadingLogs) return false;

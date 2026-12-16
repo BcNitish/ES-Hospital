@@ -76,9 +76,6 @@
   let staffIndex = [];
   let labIndex = [];
   let isSearchingInit = false;
-  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[char]);
 
   async function initSearchIndices() {
     if (isSearchingInit || !window.ESH_Firebase) return;

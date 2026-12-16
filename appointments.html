@@ -181,9 +181,6 @@
   let appointmentsList = [];
   let isLoadingAppointments = false;
   let hasLoadedAppointments = false;
-  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[char]);
 
   async function loadAppointments() {
     if (isLoadingAppointments) return;

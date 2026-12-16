@@ -263,9 +263,6 @@
   let currentPatient = null;
   let allEvents = [];
   let activeFilter = 'all';
-  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[char]);
 
   async function loadData() {
     try {

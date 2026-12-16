@@ -129,9 +129,6 @@
   updateDate();
 
   let queueItems = [];
-  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[char]);
 
   async function loadQueue() {
     const container = document.getElementById('queueList');

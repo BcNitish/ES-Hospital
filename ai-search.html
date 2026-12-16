@@ -617,9 +617,6 @@
   let allLabRequests = [];
   let currentSelectedPatient = null;
   let activeTab = 'all';
-  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[char]);
 
   async function initData() {
     try {

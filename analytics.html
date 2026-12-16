@@ -55,9 +55,6 @@
 <script src="js/app.js"></script>
 <script>
   requireAuth();
-  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[char]);
 
   function breakdownPanel(title, subtitle, rows, total) {
     const safeTotal = Math.max(1, total);

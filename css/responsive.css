@@ -1,0 +1,69 @@
+/* ==========================================================================
+   MedIndex — responsive rules
+   ========================================================================== */
+
+@media (max-width:1100px){
+  .grid-2{grid-template-columns:1fr;}
+  .stat-grid{grid-template-columns:repeat(2,1fr);}
+  #patientStats{grid-template-columns:repeat(2,1fr)!important;}
+}
+
+@media (max-width:860px){
+  .app-shell{grid-template-columns:1fr;}
+  .mobile-menu-btn{display:inline-flex;}
+  .collapse-btn{display:none;}
+
+  .sidebar{
+    position:fixed; top:0; left:0; width:264px; height:100vh;
+    transform:translateX(-100%); z-index:40; box-shadow:var(--shadow-lg);
+  }
+  .app-shell.mobile-nav-open .sidebar{transform:translateX(0);}
+  .app-shell.mobile-nav-open .sidebar-overlay{display:block;}
+
+  .topbar-search{display:none;}
+  .content{padding:1.4rem 1.1rem 3rem;}
+  .stat-grid{grid-template-columns:1fr 1fr; gap:.75rem;}
+  .page-header{flex-direction:column; align-items:flex-start;}
+}
+
+@media (max-width:560px){
+  .stat-grid{grid-template-columns:1fr;}
+  #patientStats{grid-template-columns:1fr!important;}
+  .form-grid-2{grid-template-columns:1fr;}
+  .filter-row input{min-width:100%;}
+  .page-header-actions{width:100%;}
+  .page-header-actions .btn{flex:1;}
+  .pulse-stats{flex-wrap:wrap; row-gap:.6rem;}
+}
+
+@media (max-width:480px){
+  .topbar{padding:0 1rem; gap:.6rem;}
+  .modal-card{max-width:100%;}
+}
+
+/* Sign-in page responsiveness & alignment */
+@media (max-width: 1250px) {
+  .login-visual { padding: 2.75rem 2.5rem; }
+  .theme-toggle-login { top: 1.5rem; right: 1.5rem; }
+  .login-form-side { padding: 2rem 2rem; }
+  .login-card { max-width: 400px; }
+}
+
+@media (max-width: 1200px) and (min-width: 961px) {
+  .theme-toggle-login { position: static; align-self: flex-end; margin-bottom: 0.75rem; flex-shrink: 0; }
+  .login-form-side { padding-top: 1.25rem; }
+}
+
+@media (max-width: 960px) {
+  .login-shell { grid-template-columns: 1fr; height: auto; max-height: none; min-height: 100vh; min-height: 100dvh; overflow: visible; }
+  .login-visual { display: none; }
+  .theme-toggle-login { top: 1.25rem; right: 1.5rem; }
+  .login-form-side { height: auto; max-height: none; min-height: 100vh; min-height: 100dvh; padding: 1.75rem 1.25rem 2rem; overflow: visible; }
+  .login-card { max-width: 440px; }
+}
+
+@media (max-width: 640px) {
+  .theme-toggle-login { position: static; align-self: flex-end; margin-bottom: 0.75rem; flex-shrink: 0; }
+  .login-form-side { padding: 1rem 1rem 1.75rem; }
+  .login-card { padding: 1.25rem 1.15rem; }
+}

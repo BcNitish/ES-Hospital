@@ -1,0 +1,24 @@
+{
+  "name": "esh-v1.0",
+  "version": "1.0.0",
+  "description": "MedIndex ES Hospital — Role-based Hospital Management System backed by Node.js, Firebase Authentication, and Cloud Firestore",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node -e \"const fs=require('fs'),path=require('path'),cp=require('child_process');['server.js',...fs.readdirSync('js').filter(f=>f.endsWith('.js')).map(f=>path.join('js',f))].forEach(f=>cp.execFileSync(process.execPath,['-c',f]));console.log('Syntax check passed');\"",
+    "start": "node server.js",
+    "dev": "start http://localhost:3000 & node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^18.0.9",
+    "firebase-admin": "^13.10.0"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
+  }
+}

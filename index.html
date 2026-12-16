@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign In · ES Hospital</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<div class="login-shell">
+
+  <!-- ===================== Left: brand / signature visual ===================== -->
+  <section class="login-visual">
+    <div class="brand-mark">
+      <div class="mark">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="#343a40" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10" fill="#343a40"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <div class="name">ES Hospital</div>
+        <div class="sub">Patient Record System</div>
+      </div>
+    </div>
+
+    <div class="login-copy">
+      <span class="eyebrow">Performance-Engineered Records</span>
+      <h1>Every query, indexed.<br>Every patient, found in&nbsp;milliseconds.</h1>
+    </div>
+
+    <!-- Signature element: a trace that reads simultaneously as an EKG line
+         and a query-latency graph — the exact intersection of this project's subject -->
+    <div class="pulse-wrap">
+      <svg class="pulse-svg" viewBox="0 0 600 70" preserveAspectRatio="none">
+        <path class="pulse-path" d="M0,35 L60,35 L75,10 L90,60 L105,20 L120,35 L200,35 L215,35 L230,8 L245,62 L260,35 L340,35 L400,35 L415,15 L430,55 L445,35 L520,35 L535,35 L550,12 L565,58 L580,35 L600,35" />
+      </svg>
+    </div>
+  </section>
+
+  <!-- ===================== Right: login form ===================== -->
+  <section class="login-form-side">
+    <div class="glass-orb"></div>
+    <div class="theme-toggle-login">
+      <button class="btn-icon theme-toggle" aria-label="Toggle dark mode" title="Toggle dark mode">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+
+    <div class="login-card" id="loginCard">
+      <div id="loginForm" style="display:none;" aria-hidden="true"></div>
+      <!-- 3-Tab Segmented Control -->
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab-btn active" id="tabStaffLogin" role="tab" aria-selected="true" onclick="switchAuthTab('staffLogin')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="12"/></svg>
+          <span>Staff Sign In</span>
+        </button>
+        <button type="button" class="auth-tab-btn" id="tabStaffSignup" role="tab" aria-selected="false" onclick="switchAuthTab('staffSignup')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>
+          <span>Staff Sign Up</span>
+        </button>
+        <button type="button" class="auth-tab-btn" id="tabPatientLogin" role="tab" aria-selected="false" onclick="switchAuthTab('patientLogin')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Patient Portal</span>
+        </button>
+      </div>
+
+      <!-- Common Inline Error Alert -->
+      <div class="form-error" id="authError">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <div>
+          <span id="authErrorText">Invalid credentials.</span>
+          <button type="button" class="link-sm" id="btnResendVerification" style="display:none; margin-top:0.4rem;">Resend verification email</button>
+        </div>
+      </div>
+
+      <!-- Common Inline Success Alert -->
+      <div class="form-success" id="authSuccess">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0"><polyline points="20 6 9 17 4 12"/></svg>
+        <span id="authSuccessText">Action successful.</span>
+      </div>
+
+      <!-- ================= 1. STAFF LOGIN PANEL ================= -->
+      <div class="auth-panel active" id="panelStaffLogin">
+        <div class="top" style="margin-bottom:1.25rem;">
+          <h2 style="font-size:1.35rem; margin-bottom:0.25rem;">Staff Sign In</h2>
+          <p style="font-size:0.83rem;">Sign in with your email to access your clinical dashboard.</p>
+        </div>
+
+        <form id="formStaffLogin" novalidate>
+          <div class="field">
+            <label for="staffLoginEmail">Hospital Email Address</label>
+            <div class="input-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              <input type="email" id="staffLoginEmail" name="email" placeholder="e.g. aisha.rao@gmail.com" autocomplete="email" required list="staffLoginEmailList">
+              <button type="button" id="btnStaffLoginDomainPill" class="domain-pill" title="Click to auto-complete @gmail.com" style="display:none;">+ @gmail.com</button>
+            </div>
+            <datalist id="staffLoginEmailList"></datalist>
+          </div>
+
+          <div class="field">
+            <label for="staffLoginPassword">Password</label>
+            <div class="input-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <input type="password" id="staffLoginPassword" name="password" placeholder="••••••••" autocomplete="current-password" required>
+              <button type="button" class="eye-btn" onclick="togglePasswordVisibility('staffLoginPassword', this)" title="Show/hide password" aria-label="Toggle password visibility">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-footer-row" style="margin-bottom:1.1rem;">
+            <label class="checkbox-row"><input type="checkbox" id="staffRemember"> Remember me</label>
+            <a href="javascript:void(0)" class="link-sm" id="btnForgotPassLink" onclick="openForgotPassword()">Forgot password?</a>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="btnStaffLoginSubmit">
+            <span class="btn-spinner" id="spinnerStaffLogin" style="display:none;"></span>
+            <span id="txtStaffLoginSubmit">Sign In</span>
+          </button>
+
+          <div style="text-align:center; margin-top:1.15rem; font-size:0.8rem; color:var(--text-muted);">
+            New hospital staff member? <a href="javascript:void(0)" onclick="switchAuthTab('staffSignup')" style="color:var(--color-blue-500); font-weight:600; text-decoration:none;">Sign up here →</a>
+          </div>
+          <div style="text-align:center; margin-top:0.45rem; font-size:0.78rem; color:var(--text-muted);">
+            Hospital Administrator? <a href="admin-register.html" style="color:var(--color-blue-500); font-weight:600; text-decoration:none;">Admin Register / Setup →</a>
+          </div>
+
+          <div class="demo-tip-trigger">
+            <div class="demo-tip-badge" tabindex="0" role="button" aria-haspopup="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>Staff Sign-In Help (Hover)</span>
+            </div>
+            <div class="demo-tip-popover">
+              <div style="font-weight:700; color:var(--text); margin-bottom:0.4rem; display:flex; align-items:center; gap:0.35rem;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                Secure Staff Sign In
+              </div>
+              <div>Staff sign-in requires a verified Firebase account and administrator approval. Demo passwords are disabled.</div>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- ================= 2. STAFF SIGN UP PANEL ================= -->
+      <div class="auth-panel" id="panelStaffSignup">
+        <div class="top" style="margin-bottom:1.15rem;">
+          <h2 style="font-size:1.35rem; margin-bottom:0.25rem;">Staff Registration</h2>
+          <p style="font-size:0.83rem;">Submit a staff registration request for administrator approval.</p>
+        </div>
+
+        <div id="adminBootstrapBanner" style="display:none; padding:0.75rem 0.9rem; border-radius:var(--radius-sm); background:rgba(94,140,184,0.14); border:1px solid rgba(94,140,184,0.35); color:var(--text); font-size:0.78rem; margin-bottom:1rem; line-height:1.45;">
+          <b>Initial Setup:</b> No active Hospital Administrator exists yet. <a href="admin-register.html" style="color:var(--color-blue-500); font-weight:700;">Open Admin Register →</a> to create the first Administrator account immediately.
+        </div>
+
+        <form id="formStaffSignup" novalidate>
+          <div class="field">
+            <label for="signupName">Full Name *</label>
+            <div class="input-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <input type="text" id="signupName" required placeholder="e.g. Dr. Rohan Mehta" autocomplete="name">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="signupRole">Requested Role *</label>
+            <div class="input-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <select id="signupRole" required>
+                <option value="doctor" selected>Doctor</option>
+                <option value="receptionist">Receptionist</option>
+                <option value="labtech">Lab Technician</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="signupEmail">Email Address *</label>
+            <div class="input-wrap">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              <input type="email" id="signupEmail" required placeholder="rohan.mehta@gmail.com" autocomplete="email" list="signupEmailList">
+              <button type="button" id="btnSignupDomainPill" class="domain-pill" title="Click to auto-complete @gmail.com" style="display:none;">+ @gmail.com</button>
+            </div>
+            <datalist id="signupEmailList"></datalist>
+          </div>
+
+          <div class="field" style="margin-bottom:0.95rem;">
+              <label for="signupPassword">Password *</label>
+              <div class="input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <input type="password" id="signupPassword" required minlength="8" placeholder="8+ chars, a-z, A-Z, 0-9, symbol" autocomplete="new-password">
+                <button type="button" class="eye-btn" onclick="togglePasswordVisibility('signupPassword', this)" title="Show/hide" aria-label="Toggle password visibility">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+
+          <div class="field" style="margin-bottom:0.95rem;">
+              <label for="signupConfirmPassword">Confirm *</label>
+              <div class="input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <input type="password" id="signupConfirmPassword" required minlength="8" placeholder="Repeat password" autocomplete="new-password">
+                <button type="button" class="eye-btn" onclick="togglePasswordVisibility('signupConfirmPassword', this)" title="Show/hide" aria-label="Toggle password visibility">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+
+          <div class="demo-tip-trigger" style="margin-top:0.3rem; margin-bottom:1rem;">
+            <div class="demo-tip-badge" tabindex="0" role="button" aria-haspopup="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              <span>Registration Approval Info (Hover)</span>
+            </div>
+            <div class="demo-tip-popover">
+              <div style="font-weight:700; color:var(--text); margin-bottom:0.35rem;">Registration Approval</div>
+              <div>Verify your email. A hospital administrator must approve your account and assign its role before sign-in is enabled.</div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="btnStaffSignupSubmit">
+            <span class="btn-spinner" id="spinnerStaffSignup" style="display:none;"></span>
+            <span id="txtStaffSignupSubmit">Request Staff Access</span>
+          </button>
+
+          <div style="text-align:center; margin-top:1.1rem; font-size:0.8rem; color:var(--text-muted);">
+            Already have an account? <a href="javascript:void(0)" onclick="switchAuthTab('staffLogin')" style="color:var(--color-blue-500); font-weight:600; text-decoration:none;">Log in →</a>
+          </div>
+          <div style="text-align:center; margin-top:0.45rem; font-size:0.78rem; color:var(--text-muted);">
+            Need an Administrator account? <a href="admin-register.html" style="color:var(--color-blue-500); font-weight:600; text-decoration:none;">Admin Register Module →</a>
+          </div>
+        </form>
+      </div>
+
+      <!-- ================= 3. PATIENT LOGIN & SIGNUP PANEL ================= -->
+      <div class="auth-panel" id="panelPatientLogin">
+        <div id="patientLoginView">
+          <div class="top" style="margin-bottom:1.25rem;">
+            <h2 style="font-size:1.35rem; margin-bottom:0.25rem;">Patient Portal</h2>
+            <p style="font-size:0.83rem;">Sign in with your registered hospital email address.</p>
+          </div>
+          <form id="formPatientLogin" novalidate>
+            <div class="field">
+              <label for="patientLoginEmail">Email Address</label>
+              <div class="input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                <input type="email" id="patientLoginEmail" name="email" placeholder="Enter your email address" autocomplete="email" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="patientLoginPassword">Password</label>
+              <div class="input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <input type="password" id="patientLoginPassword" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+                <button type="button" class="eye-btn" onclick="togglePasswordVisibility('patientLoginPassword', this)" title="Show/hide password" aria-label="Toggle password visibility">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="form-footer-row" style="margin-bottom:1.1rem; justify-content:flex-end;">
+              <a href="javascript:void(0)" class="link-sm" onclick="openPatientForgotPassword()">Forgot password?</a>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnPatientLoginSubmit">
+              <span class="btn-spinner" id="spinnerPatientLogin" style="display:none;"></span>
+              <span id="txtPatientLoginSubmit">Sign in</span>
+            </button>
+          </form>
+          <div style="text-align:center; margin-top:1.1rem; font-size:0.8rem; color:var(--text-muted);">
+            New patient? <a href="javascript:void(0)" onclick="togglePatientAuthView('signup')" style="color:var(--color-blue-500); font-weight:600; text-decoration:none;">Create portal account →</a>
+          </div>
+          <div style="text-align:center; margin-top:0.5rem; font-size:0.78rem;">
+            <a href="patient-portal.html" style="color:var(--text-muted); text-decoration:none;">Open full Patient Portal page</a>
+          </div>
+        </div>
+
+        <div id="patientSignupView" style="display:none;">
+          <div class="top" style="margin-bottom:1.1rem;">
+            <h2 style="font-size:1.35rem; margin-bottom:0.25rem;">Patient Sign Up</h2>
+            <p style="font-size:0.83rem;">Create your online Patient Portal account linked to Firebase.</p>
+          </div>
+          <form id="formPatientSignup" novalidate>
+            <div class="field">
+              <label for="patientSignupName">Full Name *</label>
+              <div class="input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <input type="text" id="patientSignupName" placeholder="e.g. Aarav Sharma" autocomplete="name" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="patientSignupEmail">Email Address *</label>
+              <div class="input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                <input type="email" id="patientSignupEmail" placeholder="you@gmail.com" autocomplete="email" required>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+              <div class="field">
+                <label for="patientSignupPhone">Phone (optional)</label>
+                <div class="input-wrap">
+                  <input type="tel" id="patientSignupPhone" placeholder="+91 98765 43210" autocomplete="tel" style="padding-left:0.85rem;">
+                </div>
+              </div>
+              <div class="field">
+                <label for="patientSignupMrn">Hospital MRN (optional)</label>
+                <div class="input-wrap">
+                  <input type="text" id="patientSignupMrn" placeholder="MRN-10492" style="padding-left:0.85rem;">
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="patientSignupPassword">Password *</label>
+              <div class="input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <input type="password" id="patientSignupPassword" minlength="8" placeholder="8+ chars, a-z, A-Z, 0-9, symbol" autocomplete="new-password" required>
+                <button type="button" class="eye-btn" onclick="togglePasswordVisibility('patientSignupPassword', this)" title="Show/hide" aria-label="Toggle password visibility">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="patientSignupConfirm">Confirm Password *</label>
+              <div class="input-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <input type="password" id="patientSignupConfirm" minlength="8" placeholder="Repeat password" autocomplete="new-password" required>
+                <button type="button" class="eye-btn" onclick="togglePasswordVisibility('patientSignupConfirm', this)" title="Show/hide" aria-label="Toggle password visibility">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" id="btnPatientSignupSubmit">
+              <span class="btn-spinner" id="spinnerPatientSignup" style="display:none;"></span>
+              <span id="txtPatientSignupSubmit">Create Patient Account</span>
+            </button>
+          </form>
+          <div style="text-align:center; margin-top:1.1rem; font-size:0.8rem; color:var(--text-muted);">
+            Already have a portal account? <a href="javascript:void(0)" onclick="togglePatientAuthView('login')" style="color:var(--color-blue-500); font-weight:600; text-decoration:none;">Sign in →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ===================== Forgot Password Modal ===================== -->
+<div class="modal-overlay" id="modalForgotPassword">
+  <div class="modal-card" style="max-width:400px; width:92%;">
+    <div class="modal-head" style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <h3 style="font-size:1.15rem; margin-bottom:0.2rem;">Reset Staff Password</h3>
+        <p style="font-size:0.78rem; color:var(--text-muted);">Enter your registered hospital email address.</p>
+      </div>
+      <button class="btn-icon" onclick="closeForgotPassword()" aria-label="Close" style="cursor:pointer;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="formForgotPassword" style="padding:1.25rem 1.4rem;">
+      <div class="field" style="margin-bottom:1rem;">
+        <label for="resetEmailInput" style="font-size:0.8rem; font-weight:600; display:block; margin-bottom:0.35rem;">Staff Email</label>
+        <div class="input-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          <input type="email" id="resetEmailInput" required placeholder="doctor@medindex.org">
+        </div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeForgotPassword()">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btnSendResetSubmit">
+          <span class="btn-spinner" id="spinnerResetPass" style="display:none;"></span>
+          <span id="txtSendResetSubmit">Send Reset Link</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Firebase SDKs (Compat) -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script src="js/password-strength.js"></script>
+<script>
+  window.ESH_PasswordPolicy?.attachMeter('signupPassword');
+  window.ESH_PasswordPolicy?.attachMeter('patientSignupPassword');
+  // UI Elements
+  const authError = document.getElementById('authError');
+  const authErrorText = document.getElementById('authErrorText');
+  const authSuccess = document.getElementById('authSuccess');
+  const authSuccessText = document.getElementById('authSuccessText');
+
+  function clearAlerts() {
+    if (authError) authError.classList.remove('show');
+    if (authSuccess) authSuccess.classList.remove('show');
+    const resendBtn = document.getElementById('btnResendVerification');
+    if (resendBtn) resendBtn.style.display = 'none';
+  }
+
+  function showError(msg) {
+    if (authSuccess) authSuccess.classList.remove('show');
+    if (authErrorText) authErrorText.textContent = msg || 'An error occurred.';
+    if (authError) authError.classList.add('show');
+    const resendBtn = document.getElementById('btnResendVerification');
+    if (resendBtn) {
+      const needsVerify = /verif/i.test(msg || '');
+      resendBtn.style.display = needsVerify ? 'inline-block' : 'none';
+    }
+  }
+
+  function showSuccess(msg) {
+    if (authError) authError.classList.remove('show');
+    const resendBtn = document.getElementById('btnResendVerification');
+    if (resendBtn) resendBtn.style.display = 'none';
+    if (authSuccessText) authSuccessText.textContent = msg || 'Operation successful.';
+    if (authSuccess) authSuccess.classList.add('show');
+  }
+
+  // Eye toggle for password visibility
+  function togglePasswordVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const isPassword = input.type === 'password';
+    input.type = isPassword ? 'text' : 'password';
+
+    if (btn) {
+      if (isPassword) {
+        // Eye off icon
+        btn.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
+      } else {
+        // Eye icon
+        btn.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+      }
+    }
+  }
+
+  // Tab switching
+  let activeAuthTab = 'staffLogin';
+  function switchAuthTab(tabId) {
+    activeAuthTab = tabId;
+    clearAlerts();
+
+    const tabs = ['staffLogin', 'staffSignup', 'patientLogin'];
+    tabs.forEach(t => {
+      const btn = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
+      const panel = document.getElementById('panel' + t.charAt(0).toUpperCase() + t.slice(1));
+      if (btn) {
+        btn.classList.toggle('active', t === tabId);
+        btn.setAttribute('aria-selected', t === tabId ? 'true' : 'false');
+      }
+      if (panel) {
+        panel.classList.toggle('active', t === tabId);
+      }
+    });
+  }
+  function togglePatientAuthView(mode) {
+    clearAlerts();
+    const loginView = document.getElementById('patientLoginView');
+    const signupView = document.getElementById('patientSignupView');
+    if (loginView) loginView.style.display = mode === 'signup' ? 'none' : 'block';
+    if (signupView) signupView.style.display = mode === 'signup' ? 'block' : 'none';
+  }
+  if (location.hash === '#staffSignup') switchAuthTab('staffSignup');
+  if (location.hash === '#patientPortal' || location.hash === '#patientSignup') {
+    switchAuthTab('patientLogin');
+    if (location.hash === '#patientSignup') togglePatientAuthView('signup');
+  }
+
+  // Forgot password modal
+  function openForgotPassword() {
+    clearAlerts();
+    const modal = document.getElementById('modalForgotPassword');
+    const emailInput = document.getElementById('resetEmailInput');
+    const currentEmail = document.getElementById('staffLoginEmail')?.value.trim();
+    if (emailInput && currentEmail) emailInput.value = currentEmail;
+    if (modal) modal.classList.add('show');
+  }
+
+  function openPatientForgotPassword() {
+    clearAlerts();
+    const modal = document.getElementById('modalForgotPassword');
+    const emailInput = document.getElementById('resetEmailInput');
+    const currentEmail = document.getElementById('patientLoginEmail')?.value.trim();
+    if (emailInput && currentEmail) emailInput.value = currentEmail;
+    if (modal) modal.classList.add('show');
+  }
+
+  function closeForgotPassword() {
+    const modal = document.getElementById('modalForgotPassword');
+    if (modal) modal.classList.remove('show');
+  }
+
+  // Wire Forgot Password Form
+  document.getElementById('formForgotPassword')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('resetEmailInput').value.trim();
+    const spinner = document.getElementById('spinnerResetPass');
+    const txt = document.getElementById('txtSendResetSubmit');
+    const btn = document.getElementById('btnSendResetSubmit');
+
+    if (!email) return;
+
+    btn.disabled = true;
+    if (spinner) spinner.style.display = 'inline-block';
+    if (txt) txt.textContent = 'Sending link…';
+
+    try {
+      if (window.ESH_Firebase && typeof window.ESH_Firebase.sendPasswordReset === 'function') {
+        await window.ESH_Firebase.sendPasswordReset(email);
+      } else {
+        throw new Error('Firebase Service is not available.');
+      }
+      closeForgotPassword();
+      showSuccess(`Password reset link sent to ${email}. Check your inbox!`);
+    } catch (err) {
+      alert('Error sending reset email: ' + err.message);
+    } finally {
+      btn.disabled = false;
+      if (spinner) spinner.style.display = 'none';
+      if (txt) txt.textContent = 'Send Reset Link';
+    }
+  });
+
+  // Reset alerts on page show
+  window.addEventListener('pageshow', () => {
+    clearAlerts();
+  });
+
+  // ================= SMART EMAIL AUTO-FILL =================
+  function nameToEmailHandle(name) {
+    if (!name) return '';
+    let clean = name.trim().toLowerCase()
+      .replace(/['"]/g, '')
+      .replace(/^(dr\.|dr|mr\.|mr|mrs\.|mrs|ms\.|ms|prof\.|prof)\s+/i, '')
+      .trim();
+    clean = clean.replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
+    return clean;
+  }
+
+  function normalizeMedindexEmail(raw) {
+    if (!raw) return '';
+    let val = raw.trim().toLowerCase();
+    if (val.endsWith('@medindex')) return val + '.org';
+    if (val.endsWith('@medindex.')) return val + 'org';
+    if (val.endsWith('@')) return val + 'medindex.org';
+    if (!val.includes('@')) {
+      val = val.replace(/\.+$/, '');
+      return val ? val + '@medindex.org' : '';
+    }
+    return val;
+  }
+
+  function normalizeGmailEmail(raw) {
+    if (!raw) return '';
+    const val = raw.trim().toLowerCase();
+    const atIndex = val.lastIndexOf('@');
+    if (atIndex === -1) {
+      const handle = val.replace(/\.+$/, '');
+      return handle ? handle + '@gmail.com' : '';
+    }
+
+    const domain = val.slice(atIndex + 1);
+    if ('gmail.com'.startsWith(domain)) {
+      return val.slice(0, atIndex + 1) + 'gmail.com';
+    }
+    return val;
+  }
+
+  function updateEmailDatalist(inputEl, listId, domain = 'medindex.org') {
+    const list = document.getElementById(listId);
+    if (!list || !inputEl) return;
+    const val = (inputEl.value || '').trim();
+    if (!val) {
+      list.innerHTML = '';
+      return;
+    }
+    const prefix = val.includes('@') ? val.split('@')[0] : val;
+    if (prefix) {
+      const suggestions = [`<option value="${prefix}@${domain}">`];
+      if (domain !== 'gmail.com') suggestions.push(`<option value="${prefix}@medindex.health">`);
+      list.innerHTML = suggestions.join('');
+    }
+  }
+
+  function updateDomainPill(inputEl, pillBtn, domain = 'medindex.org') {
+    if (!inputEl || !pillBtn) return;
+    const val = inputEl.value.trim();
+    const atIndex = val.lastIndexOf('@');
+    const enteredDomain = val.slice(atIndex + 1).toLowerCase();
+    const partialDomain = atIndex >= 0 && enteredDomain !== domain && domain.startsWith(enteredDomain);
+    if (val && (atIndex === -1 || partialDomain)) {
+      pillBtn.style.display = 'inline-flex';
+      pillBtn.textContent = val.endsWith('@') ? domain : '+ @' + domain;
+    } else {
+      pillBtn.style.display = 'none';
+    }
+  }
+
+  // --- 1. Staff Sign Up Email Auto-Fill ---
+  const signupNameInput = document.getElementById('signupName');
+  const signupEmailInput = document.getElementById('signupEmail');
+  const signupDomainPill = document.getElementById('btnSignupDomainPill');
+  let userManuallyEditedSignupEmail = false;
+
+  // Real-time email auto-generation as user types Full Name
+  signupNameInput?.addEventListener('input', () => {
+    if (!userManuallyEditedSignupEmail && signupEmailInput) {
+      const handle = nameToEmailHandle(signupNameInput.value);
+      signupEmailInput.value = handle ? handle + '@gmail.com' : '';
+      updateDomainPill(signupEmailInput, signupDomainPill, 'gmail.com');
+      updateEmailDatalist(signupEmailInput, 'signupEmailList', 'gmail.com');
+    }
+  });
+
+  // Track if user manually edits email field
+  signupEmailInput?.addEventListener('input', () => {
+    const currentVal = signupEmailInput.value.trim();
+    if (!currentVal) {
+      userManuallyEditedSignupEmail = false;
+      const handle = nameToEmailHandle(signupNameInput?.value || '');
+      if (handle) {
+        signupEmailInput.value = handle + '@gmail.com';
+      }
+    } else {
+      const generated = nameToEmailHandle(signupNameInput?.value || '') + '@gmail.com';
+      if (currentVal !== generated) {
+        userManuallyEditedSignupEmail = true;
+      }
+    }
+    updateDomainPill(signupEmailInput, signupDomainPill, 'gmail.com');
+    updateEmailDatalist(signupEmailInput, 'signupEmailList', 'gmail.com');
+  });
+
+  // Auto-complete @gmail.com on blur if domain omitted
+  signupEmailInput?.addEventListener('blur', () => {
+    if (signupEmailInput.value.trim()) {
+      signupEmailInput.value = normalizeGmailEmail(signupEmailInput.value);
+      updateDomainPill(signupEmailInput, signupDomainPill, 'gmail.com');
+    }
+  });
+
+  // Tab or Enter or Right-arrow shortcut to complete domain if pill visible
+  signupEmailInput?.addEventListener('keydown', (e) => {
+    if ((e.key === 'Tab' || e.key === 'ArrowRight') && signupDomainPill && signupDomainPill.style.display !== 'none') {
+      const val = signupEmailInput.value;
+      if (!val.includes('@') || val.endsWith('@')) {
+        signupEmailInput.value = normalizeGmailEmail(val);
+        updateDomainPill(signupEmailInput, signupDomainPill, 'gmail.com');
+      }
+    }
+  });
+
+  // Click on pill to append @gmail.com
+  signupDomainPill?.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (signupEmailInput) {
+      signupEmailInput.value = normalizeGmailEmail(signupEmailInput.value);
+      updateDomainPill(signupEmailInput, signupDomainPill, 'gmail.com');
+      signupEmailInput.focus();
+    }
+  });
+
+  // --- 2. Staff Sign In Email Auto-Fill ---
+  const staffLoginEmailInput = document.getElementById('staffLoginEmail');
+  const staffLoginDomainPill = document.getElementById('btnStaffLoginDomainPill');
+
+  staffLoginEmailInput?.addEventListener('input', () => {
+    updateDomainPill(staffLoginEmailInput, staffLoginDomainPill, 'gmail.com');
+    updateEmailDatalist(staffLoginEmailInput, 'staffLoginEmailList', 'gmail.com');
+  });
+
+  staffLoginEmailInput?.addEventListener('blur', () => {
+    if (staffLoginEmailInput.value.trim()) {
+      staffLoginEmailInput.value = normalizeGmailEmail(staffLoginEmailInput.value);
+      updateDomainPill(staffLoginEmailInput, staffLoginDomainPill, 'gmail.com');
+    }
+  });
+
+  staffLoginDomainPill?.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (staffLoginEmailInput) {
+      staffLoginEmailInput.value = normalizeGmailEmail(staffLoginEmailInput.value);
+      updateDomainPill(staffLoginEmailInput, staffLoginDomainPill, 'gmail.com');
+      staffLoginEmailInput.focus();
+    }
+  });
+
+  // Also auto-complete in Forgot Password Modal
+  const resetEmailInput = document.getElementById('resetEmailInput');
+  resetEmailInput?.addEventListener('blur', () => {
+    if (resetEmailInput.value.trim()) {
+      resetEmailInput.value = normalizeGmailEmail(resetEmailInput.value);
+    }
+  });
+
+  // ================= 1. STAFF LOGIN SUBMIT =================
+  let authRequestId = 0;
+  document.getElementById('formStaffLogin')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAlerts();
+
+    // Auto-normalize email (e.g. "aisha.rao" -> "aisha.rao@gmail.com")
+    let rawEmail = document.getElementById('staffLoginEmail').value.trim();
+    let email = normalizeGmailEmail(rawEmail);
+    if (email) document.getElementById('staffLoginEmail').value = email;
+
+    const password = document.getElementById('staffLoginPassword').value;
+    const remember = !!document.getElementById('staffRemember')?.checked;
+    const btn = document.getElementById('btnStaffLoginSubmit');
+    const spinner = document.getElementById('spinnerStaffLogin');
+    const txt = document.getElementById('txtStaffLoginSubmit');
+
+    if (!email || !password) {
+      showError('Please enter both email and password.');
+      return;
+    }
+
+    const requestId = ++authRequestId;
+    btn.disabled = true;
+    if (spinner) spinner.style.display = 'inline-block';
+    if (txt) txt.textContent = 'Signing in…';
+
+    const failSafe = setTimeout(() => {
+      if (requestId !== authRequestId) return;
+      btn.disabled = false;
+      if (spinner) spinner.style.display = 'none';
+      if (txt) txt.textContent = 'Sign In';
+      showError('Sign-in is taking longer than expected. Confirm the server is running with npm start, then try again.');
+    }, 12000);
+
+    try {
+      if (!window.ESH_Firebase || typeof window.ESH_Firebase.staffLogin !== 'function') {
+        throw new Error('Firebase backend service is initializing. Please retry in a moment.');
+      }
+
+      await window.ESH_Firebase.staffLogin(email, password, { remember });
+      clearTimeout(failSafe);
+      location.replace('dashboard.html');
+    } catch (err) {
+      clearTimeout(failSafe);
+      showError(err.message || 'Failed to sign in. Please verify your credentials.');
+      if (requestId === authRequestId) {
+        btn.disabled = false;
+        if (spinner) spinner.style.display = 'none';
+        if (txt) txt.textContent = 'Sign In';
+      }
+    }
+  });
+
+  async function getPatientPortalAuth() {
+    await window.ESH_FIREBASE_CONFIG?.fetchFromServer();
+    const config = window.ESH_FIREBASE_CONFIG?.get();
+    if (!config?.apiKey || !config?.projectId) {
+      throw new Error('Patient sign-in is unavailable. Start the app with npm start.');
+    }
+    const app = firebase.apps.find(item => item.name === 'patient-portal')
+      || firebase.initializeApp(config, 'patient-portal');
+    return app.auth();
+  }
+
+  document.getElementById('formPatientLogin')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAlerts();
+    const email = document.getElementById('patientLoginEmail').value.trim().toLowerCase();
+    const password = document.getElementById('patientLoginPassword').value;
+    const btn = document.getElementById('btnPatientLoginSubmit');
+    const spinner = document.getElementById('spinnerPatientLogin');
+    const txt = document.getElementById('txtPatientLoginSubmit');
+
+    if (!email || !password) {
+      showError('Please enter both email and password.');
+      return;
+    }
+
+    btn.disabled = true;
+    if (spinner) spinner.style.display = 'inline-block';
+    if (txt) txt.textContent = 'Signing in…';
+    try {
+      const patientAuth = await getPatientPortalAuth();
+      await patientAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+      const credential = await patientAuth.signInWithEmailAndPassword(email, password);
+      const token = await credential.user.getIdToken();
+      const response = await fetch('/api/patient/records', {
+        headers: { Authorization: 'Bearer ' + token }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        await patientAuth.signOut().catch(() => {});
+        throw new Error(data.error || 'This account is not registered as a patient.');
+      }
+      location.replace('patient-portal.html');
+    } catch (err) {
+      const code = err?.code || '';
+      const message = code === 'auth/wrong-password' || code === 'auth/user-not-found' || code === 'auth/invalid-credential' || code === 'auth/invalid-login-credentials'
+        ? 'Incorrect patient email or password.'
+        : (window.ESH_Firebase?.formatAuthError && code ? window.ESH_Firebase.formatAuthError(err) : (err.message || 'Patient sign-in failed.'));
+      showError(message);
+      btn.disabled = false;
+      if (spinner) spinner.style.display = 'none';
+      if (txt) txt.textContent = 'Sign in';
+    }
+  });
+
+  document.getElementById('formPatientSignup')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAlerts();
+    const name = document.getElementById('patientSignupName').value.trim();
+    const email = document.getElementById('patientSignupEmail').value.trim().toLowerCase();
+    const phone = document.getElementById('patientSignupPhone').value.trim();
+    const mrn = document.getElementById('patientSignupMrn').value.trim().toUpperCase();
+    const password = document.getElementById('patientSignupPassword').value;
+    const confirm = document.getElementById('patientSignupConfirm').value;
+
+    const btn = document.getElementById('btnPatientSignupSubmit');
+    const spinner = document.getElementById('spinnerPatientSignup');
+    const txt = document.getElementById('txtPatientSignupSubmit');
+
+    if (name.length < 2) { showError('Please enter your full name.'); return; }
+    if (!email || !email.includes('@')) { showError('Please enter a valid email address.'); return; }
+    const pwdCheck = window.ESH_PasswordPolicy?.check(password);
+    if (pwdCheck && !pwdCheck.valid) { showError(pwdCheck.message); return; }
+    if (!pwdCheck && password.length < 8) { showError('Password must be at least 8 characters long.'); return; }
+    if (password !== confirm) { showError('Passwords do not match.'); return; }
+
+    btn.disabled = true;
+    if (spinner) spinner.style.display = 'inline-block';
+    if (txt) txt.textContent = 'Creating account…';
+
+    let patientAuth = null;
+    let credential = null;
+    try {
+      patientAuth = await getPatientPortalAuth();
+      await patientAuth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+      credential = await patientAuth.createUserWithEmailAndPassword(email, password);
+      await credential.user.updateProfile({ displayName: name });
+      const token = await credential.user.getIdToken();
+      const resp = await fetch('/api/patient/signup', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ name, phone, mrn })
+      });
+      const result = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(result.error || 'Could not create patient portal account.');
+      }
+      try {
+        await credential.user.sendEmailVerification({
+          url: new URL('patient-portal.html', location.origin).href
+        });
+      } catch (verErr) {
+        console.warn('[Patient Signup] Verification email warning:', verErr);
+      }
+      await patientAuth.signOut().catch(() => {});
+      e.target.reset();
+      togglePatientAuthView('login');
+      document.getElementById('patientLoginEmail').value = email;
+      showSuccess(`Patient account created (${result.mrn || 'Linked'}). Check ${email} to verify your address, then sign in.`);
+    } catch (err) {
+      if (credential?.user) {
+        await credential.user.delete().catch(() => patientAuth?.signOut().catch(() => {}));
+      }
+      const code = err?.code || '';
+      const message = window.ESH_Firebase?.formatAuthError && code
+        ? window.ESH_Firebase.formatAuthError(err)
+        : (err.message || 'Patient signup failed.');
+      showError(message);
+    } finally {
+      btn.disabled = false;
+      if (spinner) spinner.style.display = 'none';
+      if (txt) txt.textContent = 'Create Patient Account';
+    }
+  });
+
+  document.getElementById('btnResendVerification')?.addEventListener('click', async () => {
+    if (activeAuthTab === 'patientLogin') {
+      const email = document.getElementById('patientLoginEmail')?.value.trim().toLowerCase() || '';
+      const password = document.getElementById('patientLoginPassword')?.value || '';
+      if (!email || !password) {
+        showError('Enter your patient email and password, then click Resend verification email.');
+        return;
+      }
+      try {
+        const patientAuth = await getPatientPortalAuth();
+        const cred = await patientAuth.signInWithEmailAndPassword(email, password);
+        if (cred.user.emailVerified) {
+          await patientAuth.signOut();
+          showSuccess('This email is already verified. You can sign in now.');
+        } else {
+          await cred.user.sendEmailVerification({
+            url: new URL('patient-portal.html', location.origin).href
+          });
+          await patientAuth.signOut();
+          showSuccess('Verification email sent. Check your inbox, then sign in.');
+        }
+      } catch (err) {
+        showError(err.message || 'Could not resend verification email.');
+      }
+      return;
+    }
+
+    const email = normalizeGmailEmail(document.getElementById('staffLoginEmail')?.value.trim() || '');
+    const password = document.getElementById('staffLoginPassword')?.value || '';
+    if (!email || !password) {
+      showError('Enter your email and password, then click Resend verification email.');
+      return;
+    }
+    try {
+      const result = await window.ESH_Firebase.resendEmailVerification(email, password);
+      if (result.alreadyVerified) {
+        showSuccess('This email is already verified. You can sign in now.');
+      } else {
+        showSuccess('Verification email sent. Check your inbox, then sign in.');
+      }
+    } catch (err) {
+      showError(err.message || 'Could not resend the verification email.');
+    }
+  });
+
+  // ================= 2. STAFF SIGN UP SUBMIT =================
+  document.getElementById('formStaffSignup')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAlerts();
+
+    const name = document.getElementById('signupName').value.trim();
+    const role = document.getElementById('signupRole').value;
+
+    // Auto-normalize email (e.g. if user entered just name "pragashree", complete to "pragashree@gmail.com")
+    let rawEmail = document.getElementById('signupEmail').value.trim();
+    if (!rawEmail && name) {
+      rawEmail = nameToEmailHandle(name);
+    }
+    let email = normalizeGmailEmail(rawEmail);
+    if (email) document.getElementById('signupEmail').value = email;
+
+    const password = document.getElementById('signupPassword').value;
+    const confirmPassword = document.getElementById('signupConfirmPassword').value;
+
+    const btn = document.getElementById('btnStaffSignupSubmit');
+    const spinner = document.getElementById('spinnerStaffSignup');
+    const txt = document.getElementById('txtStaffSignupSubmit');
+
+    // Inline Validations
+    if (!name) {
+      showError('Please enter your full name.');
+      return;
+    }
+    if (!email || !email.includes('@')) {
+      showError('Please enter a valid email address.');
+      return;
+    }
+    const signupPwdCheck = window.ESH_PasswordPolicy?.check(password);
+    if (signupPwdCheck && !signupPwdCheck.valid) {
+      showError(signupPwdCheck.message);
+      return;
+    }
+    if (!signupPwdCheck && password.length < 8) {
+      showError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      showError('Passwords do not match. Please re-enter your password.');
+      return;
+    }
+
+    btn.disabled = true;
+    if (spinner) spinner.style.display = 'inline-block';
+    if (txt) txt.textContent = 'Submitting request…';
+
+    const requestId = ++authRequestId;
+    const failSafe = setTimeout(() => {
+      if (requestId !== authRequestId) return;
+      btn.disabled = false;
+      if (spinner) spinner.style.display = 'none';
+      if (txt) txt.textContent = 'Request Staff Access';
+      showError('Registration is taking longer than expected. Confirm the server is running with npm start, then try again.');
+    }, 12000);
+
+    try {
+      if (!window.ESH_Firebase || typeof window.ESH_Firebase.staffSignUp !== 'function') {
+        throw new Error('Firebase backend service is initializing. Please retry in a moment.');
+      }
+
+      const result = await window.ESH_Firebase.staffSignUp({ name, role, email, password });
+      clearTimeout(failSafe);
+
+      sessionStorage.removeItem('hps-auth');
+      sessionStorage.removeItem('hps-user');
+
+      switchAuthTab('staffLogin');
+      if (result && result.status === 'active') {
+        showSuccess(result.bootstrapped
+          ? 'Initial Hospital Administrator account created and activated! Sign in now to manage and approve staff.'
+          : 'Administrator account created. You can sign in now with this email and password.');
+        document.getElementById('staffLoginEmail').value = email;
+        refreshAdminBootstrapStatus();
+      } else if (result && result.adminExists === false) {
+        showSuccess('Registration submitted as pending. No active Hospital Administrator exists yet — create an Administrator account on Staff Sign Up first so you can approve this role.');
+      } else if (result && result.verificationWarning) {
+        showSuccess('Registration submitted, but the verification email could not be sent. Use Resend verification email after you try to sign in.');
+      } else {
+        showSuccess('Registration submitted. Verify your email, then wait for administrator approval before signing in.');
+      }
+
+      document.getElementById('formStaffSignup')?.reset();
+      userManuallyEditedSignupEmail = false;
+      btn.disabled = false;
+      if (spinner) spinner.style.display = 'none';
+      if (txt) txt.textContent = 'Request Staff Access';
+    } catch (err) {
+      clearTimeout(failSafe);
+      showError(err.message || 'Registration failed. Please check form fields.');
+      if (requestId === authRequestId) {
+        btn.disabled = false;
+        if (spinner) spinner.style.display = 'none';
+        if (txt) txt.textContent = 'Request Staff Access';
+      }
+    }
+  });
+
+  async function refreshAdminBootstrapStatus() {
+    try {
+      const resp = await fetch('/api/auth/bootstrap-status', { cache: 'no-store' });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const banner = document.getElementById('adminBootstrapBanner');
+      if (banner) {
+        banner.style.display = data.allowAdminBootstrap ? 'block' : 'none';
+      }
+    } catch (_) {}
+  }
+
+  window.addEventListener('load', async () => {
+    refreshAdminBootstrapStatus();
+    if (typeof isAuthed === 'function' && isAuthed() && typeof getCurrentUser === 'function' && getCurrentUser()) {
+      try {
+        await window.ESH_Firebase?.ensureReady?.();
+        if (window.ESH_Firebase?.auth?.currentUser && window.ESH_Firebase?.state?.sessionValidated) {
+          location.replace('dashboard.html');
+          return;
+        }
+      } catch (_) {}
+      sessionStorage.removeItem('hps-auth');
+      sessionStorage.removeItem('hps-user');
+      localStorage.removeItem('hps-auth');
+      localStorage.removeItem('hps-user');
+    }
+  });
+
+</script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Search · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <h1>Smart Search</h1>
+          <div class="crumb">Records / Indexed Search Engine</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-identity">
+          <div class="avatar" id="sbAvatar">--</div>
+          <div class="who">
+            <b id="sbUserName">—</b>
+            <span id="sbUserRole">—</span>
+          </div>
+        </div>
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>System-Wide Smart Search</h2>
+          <p>Instant indexed lookups across Cloud Firestore patient records, clinical staff, and departments.</p>
+        </div>
+        <div class="page-header-actions">
+          <span id="searchLatencyPill" style="font-family:var(--font-mono); font-size:.75rem; color:var(--color-mint-500); background:rgba(111,175,142,.12); padding:.3rem .65rem; border-radius:99px; border:1px solid rgba(111,175,142,.25);">
+            ⚡ Indexed Firestore: Ready
+          </span>
+        </div>
+      </div>
+
+      <!-- Search Input Card -->
+      <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:1.4rem 1.6rem; margin-bottom:1.5rem;">
+        <div style="position:relative;">
+          <input type="search" id="mainSearchInput" placeholder="Search by patient name, MRN (e.g. MRN-10492), phone, doctor, condition, or staff ID…" style="width:100%; padding:.85rem 1rem .85rem 2.8rem; font-size:1rem; background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);" autofocus>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position:absolute; left:1rem; top:50%; transform:translateY(-50%); color:var(--text-muted);"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-top:.9rem; font-size:.8rem; color:var(--text-muted);">
+          <div style="display:flex; gap:.6rem;" id="searchFilterTags">
+            <span style="font-weight:600;">Quick filters:</span>
+            <button class="btn btn-outline btn-sm" style="padding:.15rem .5rem; font-size:.74rem;" onclick="applyQuickFilter('Cardiology')">Cardiology</button>
+            <button class="btn btn-outline btn-sm" style="padding:.15rem .5rem; font-size:.74rem;" onclick="applyQuickFilter('Neurology')">Neurology</button>
+            <button class="btn btn-outline btn-sm" style="padding:.15rem .5rem; font-size:.74rem;" onclick="applyQuickFilter('Pediatrics')">Pediatrics</button>
+            <button class="btn btn-outline btn-sm" style="padding:.15rem .5rem; font-size:.74rem;" onclick="applyQuickFilter('Dr. Aisha')">Dr. Aisha Rao</button>
+          </div>
+          <span id="resultsCount">Type to begin searching</span>
+        </div>
+      </div>
+
+      <!-- Results Grid -->
+      <div id="searchResultsArea">
+        <div style="text-align:center; padding:3rem 1rem; color:var(--text-muted);">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 1rem; color:var(--ink-300);"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <h3 style="font-size:1.1rem; color:var(--text); margin-bottom:.3rem;">Fast Indexed Record Search</h3>
+          <p style="font-size:.85rem; max-width:440px; margin:0 auto;">Search any patient record by Medical Record Number (MRN), patient name, physician, or symptoms.</p>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+
+  let patientIndex = [];
+  let staffIndex = [];
+  let isSearchingInit = false;
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
+  async function initSearchIndices() {
+    if (isSearchingInit || !window.ESH_Firebase) return;
+    isSearchingInit = true;
+    try {
+      if (window.ESH_Firebase.Patients) {
+        patientIndex = await window.ESH_Firebase.Patients.getAll();
+      }
+      const user = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+      if (window.ESH_Firebase.Staff && user?.role === 'admin') {
+        staffIndex = await window.ESH_Firebase.Staff.getAll();
+      }
+    } catch (e) {
+      console.warn('Search index load warning:', e);
+    } finally {
+      isSearchingInit = false;
+    }
+  }
+
+  window.applyQuickFilter = function(val) {
+    const input = document.getElementById('mainSearchInput');
+    input.value = val;
+    executeSearch(val);
+  };
+
+  function executeSearch(query) {
+    const q = (query || '').toLowerCase().trim();
+    const area = document.getElementById('searchResultsArea');
+    const countEl = document.getElementById('resultsCount');
+    const latencyPill = document.getElementById('searchLatencyPill');
+
+    if (!q) {
+      countEl.textContent = 'Type to begin searching';
+      area.innerHTML = `
+        <div style="text-align:center; padding:3rem 1rem; color:var(--text-muted);">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin:0 auto 1rem; color:var(--ink-300);"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <h3 style="font-size:1.1rem; color:var(--text); margin-bottom:.3rem;">Fast Indexed Record Search</h3>
+          <p style="font-size:.85rem; max-width:440px; margin:0 auto;">Search any patient record by MRN, name, phone, doctor, or condition.</p>
+        </div>`;
+      return;
+    }
+
+    const t0 = performance.now();
+
+    // Match patients
+    const matchedPatients = patientIndex.filter(p => {
+      const hay = `${p.name || ''} ${p.mrn || ''} ${p.phone || ''} ${p.doctor || ''} ${p.condition || ''} ${p.department || ''} ${p.bloodGroup || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    // Match staff
+    const matchedStaff = staffIndex.filter(s => {
+      const hay = `${s.name || ''} ${s.id || ''} ${s.email || ''} ${s.dept || ''} ${s.role || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    const elapsed = (performance.now() - t0).toFixed(2);
+    latencyPill.textContent = `⚡ Query Executed in ${elapsed}ms`;
+
+    const total = matchedPatients.length + matchedStaff.length;
+    countEl.textContent = `Found ${total} match${total === 1 ? '' : 'es'}`;
+
+    if (total === 0) {
+      area.innerHTML = `
+        <div class="placeholder-panel" style="padding:2.5rem 1rem;">
+          <h3>No records found</h3>
+          <p>No patients or staff match "${escapeHtml(query)}". Try searching by MRN (e.g. MRN-10492) or full name.</p>
+        </div>`;
+      return;
+    }
+
+    let html = '';
+
+    if (matchedPatients.length > 0) {
+      html += `<h3 style="font-size:.9rem; text-transform:uppercase; color:var(--color-blue-500); letter-spacing:.05em; margin-bottom:.8rem;">Matching Patients (${matchedPatients.length})</h3>`;
+      html += `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:1rem; margin-bottom:1.5rem;">`;
+      matchedPatients.forEach(p => {
+        html += `
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:1.2rem; transition:transform .15s ease;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:.6rem;">
+              <div>
+                <span style="font-family:var(--font-mono); font-weight:700; font-size:.76rem; color:var(--color-blue-600); background:rgba(94,140,184,.15); padding:.15rem .45rem; border-radius:4px;">${escapeHtml(p.mrn)}</span>
+                <h4 style="font-size:1rem; margin:.3rem 0 .15rem;">${escapeHtml(p.name)}</h4>
+                <div style="font-size:.78rem; color:var(--text-muted);">${escapeHtml(p.age || '—')} yrs · ${escapeHtml(p.gender || '—')} · Blood: <b style="color:var(--color-coral-500);">${escapeHtml(p.bloodGroup || '—')}</b></div>
+              </div>
+              <span class="badge" style="background:${p.status === 'Active' ? 'var(--color-mint-100)' : 'var(--color-amber-100)'}; color:${p.status === 'Active' ? 'var(--color-mint-500)' : 'var(--color-amber-500)'}; font-size:.7rem; font-weight:600; padding:.15rem .45rem; border-radius:99px;">${escapeHtml(p.status || 'Active')}</span>
+            </div>
+            <div style="font-size:.8rem; margin-bottom:.4rem; color:var(--text);">
+              <b>Condition:</b> ${escapeHtml(p.condition || 'General Checkup')}
+            </div>
+            <div style="font-size:.78rem; color:var(--text-muted); margin-bottom:.8rem;">
+              <b>Physician:</b> ${escapeHtml(p.doctor || 'Unassigned')} (${escapeHtml(p.department || 'General')})
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding-top:.7rem; font-size:.75rem;">
+              <span style="color:var(--text-muted);">${escapeHtml(p.phone || '')}</span>
+              <a href="patients.html" class="btn btn-outline btn-sm" style="padding:.2rem .55rem; font-size:.72rem;">Open Record</a>
+            </div>
+          </div>
+        `;
+      });
+      html += `</div>`;
+    }
+
+    if (matchedStaff.length > 0) {
+      html += `<h3 style="font-size:.9rem; text-transform:uppercase; color:var(--color-mint-500); letter-spacing:.05em; margin-bottom:.8rem;">Matching Staff Members (${matchedStaff.length})</h3>`;
+      html += `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:1rem;">`;
+      matchedStaff.forEach(s => {
+        html += `
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:1.2rem;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div>
+                <span style="font-family:var(--font-mono); font-weight:700; font-size:.76rem; color:var(--color-mint-500); background:rgba(111,175,142,.15); padding:.15rem .45rem; border-radius:4px;">${escapeHtml(s.id)}</span>
+                <h4 style="font-size:1rem; margin:.3rem 0 .15rem;">${escapeHtml(s.name)}</h4>
+                <div style="font-size:.78rem; color:var(--text-muted);">${escapeHtml(s.dept || '')} · ${escapeHtml(s.role || '')}</div>
+              </div>
+              <span class="badge" style="background:${s.status === 'active' ? 'var(--color-mint-100)' : 'rgba(255,255,255,.08)'}; color:${s.status === 'active' ? 'var(--color-mint-500)' : 'var(--text-muted)'}; font-size:.7rem; padding:.15rem .45rem; border-radius:99px;">${escapeHtml(s.status)}</span>
+            </div>
+            <div style="font-size:.76rem; color:var(--text-muted); margin-top:.7rem; padding-top:.6rem; border-top:1px solid var(--border);">
+              ${escapeHtml(s.email || '')}
+            </div>
+          </div>
+        `;
+      });
+      html += `</div>`;
+    }
+
+    area.innerHTML = html;
+  }
+
+  document.getElementById('mainSearchInput')?.addEventListener('input', (e) => {
+    executeSearch(e.target.value);
+  });
+
+  document.addEventListener('DOMContentLoaded', initSearchIndices);
+  window.addEventListener('esh-firebase-state-changed', initSearchIndices);
+</script>
+</body>
+</html>

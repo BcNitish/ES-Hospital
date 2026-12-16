@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Departments · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <h1>Departments</h1>
+          <div class="crumb">Administration / Departments Directory</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-identity">
+          <div class="avatar" id="sbAvatar">--</div>
+          <div class="who">
+            <b id="sbUserName">—</b>
+            <span id="sbUserRole">—</span>
+          </div>
+        </div>
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>Hospital Departments</h2>
+          <p>Active clinical wards, capacities, and department heads synced from Cloud Firestore.</p>
+        </div>
+        <div class="page-header-actions" data-role-only="admin" style="display:flex; align-items:center; gap:0.65rem;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnAddDept">+ Add Department</button>
+          <button type="button" class="btn btn-outline btn-sm" id="btnSyncDept">Sync</button>
+        </div>
+      </div>
+
+      <div data-role-only="admin">
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:1.25rem;" id="deptGrid">
+          <div class="placeholder-panel"><p>Loading departments from Firestore…</p></div>
+        </div>
+      </div>
+
+      <div class="placeholder-panel restricted role-panel" data-role-only="doctor,receptionist,labtech">
+        <div class="icon-box coral" style="width:52px;height:52px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+        <div>
+          <span class="role-tag" style="color:var(--color-coral-500); background:var(--color-coral-100);">Restricted</span>
+          <h3>Admin Privileges Required</h3>
+          <p>Department administration is limited to Admin accounts.</p>
+          <a href="dashboard.html" class="btn btn-outline btn-sm">Back to Dashboard</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="modal-overlay" id="deptModal">
+  <div class="modal-card" style="max-width:480px;">
+    <div class="modal-head">
+      <h3 id="deptModalTitle">Add Department</h3>
+      <button type="button" class="btn-icon" onclick="closeModal('deptModal')" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="deptForm">
+      <div class="modal-body">
+        <input type="hidden" id="deptEditId">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="deptName">Department Name *</label>
+            <input type="text" id="deptName" required placeholder="e.g. Orthopedics">
+          </div>
+          <div class="field">
+            <label for="deptCode">Code *</label>
+            <input type="text" id="deptCode" required maxlength="8" placeholder="ORTH">
+          </div>
+        </div>
+        <div class="field">
+          <label for="deptHead">Department Head *</label>
+          <input type="text" id="deptHead" required placeholder="e.g. Dr. Meera Iyer">
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="deptWards">Wards</label>
+            <input type="number" id="deptWards" min="1" value="2" required>
+          </div>
+          <div class="field">
+            <label for="deptStaffCount">Budgeted Staff</label>
+            <input type="number" id="deptStaffCount" min="0" value="8" required>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="deptCapacity">Bed Capacity</label>
+            <input type="number" id="deptCapacity" min="1" value="20" required>
+          </div>
+          <div class="field">
+            <label for="deptOccupied">Occupied Beds</label>
+            <input type="number" id="deptOccupied" min="0" value="10" required>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('deptModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btnSaveDept">Save Department</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const pageUser = getCurrentUser();
+  if (pageUser && !['admin'].includes(pageUser.role)) {
+    location.replace('dashboard.html');
+  }
+
+  let deptsList = [];
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
+  async function loadDepartments() {
+    const grid = document.getElementById('deptGrid');
+    if (!grid) return;
+    try {
+      const [deptRes, staffRes, patRes] = await Promise.allSettled([
+        window.ESH_Firebase?.Departments?.getAll?.() || Promise.resolve([]),
+        window.ESH_Firebase?.Staff?.getAll?.() || Promise.resolve([]),
+        window.ESH_Firebase?.Patients?.getAll?.() || Promise.resolve([])
+      ]);
+      const depts = deptRes.status === 'fulfilled' ? deptRes.value : [];
+      if (deptRes.status === 'rejected') throw deptRes.reason;
+      deptsList = Array.isArray(depts) ? depts : [];
+      const staffAll = staffRes.status === 'fulfilled' ? staffRes.value : [];
+      const patAll = patRes.status === 'fulfilled' ? patRes.value : [];
+
+      if (!deptsList.length) {
+        grid.innerHTML = '<div class="placeholder-panel"><p>No departments are configured yet.</p></div>';
+        return;
+      }
+      grid.innerHTML = deptsList.map(d => {
+        const prefix = String(d.name || '').toLowerCase().split(/[\s&]+/)[0];
+        const liveStaff = staffAll.filter(s => s.status === 'active' && prefix && String(s.dept || '').toLowerCase().includes(prefix)).length;
+        const livePatients = patAll.filter(p => prefix && String(p.department || '').toLowerCase().includes(prefix)).length;
+        return `
+        <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:1.4rem;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:.8rem; gap:.5rem;">
+            <div>
+              <span style="font-family:var(--font-mono); font-weight:700; font-size:.75rem; color:var(--color-blue-600); background:rgba(94,140,184,.15); padding:.15rem .45rem; border-radius:4px;">${escapeHtml(d.id)}</span>
+              <h3 style="font-size:1.15rem; margin:.4rem 0 .2rem;">${escapeHtml(d.name)}</h3>
+              <div style="font-size:.78rem; color:var(--text-muted);">Head: <b style="color:var(--text);">${escapeHtml(d.head || 'Unassigned')}</b></div>
+            </div>
+            <div style="display:flex; gap:.35rem;">
+              <button type="button" class="btn btn-outline btn-sm" style="padding:.2rem .5rem; font-size:.72rem;" onclick="editDept('${escapeHtml(d.id)}')">Edit</button>
+              <button type="button" class="btn btn-outline btn-sm" style="padding:.2rem .5rem; font-size:.72rem; color:var(--color-coral-500);" onclick="deleteDept('${escapeHtml(d.id)}')">Delete</button>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:.6rem; padding:.8rem 0 0; border-top:1px solid var(--border); font-size:.8rem;">
+            <div><span style="color:var(--text-muted);">Wards:</span> <b>${Number(d.wardCount) || 1}</b></div>
+            <div><span style="color:var(--text-muted);">Staff:</span> <b>${liveStaff || Number(d.staffCount) || 0} active</b></div>
+            <div><span style="color:var(--text-muted);">Beds:</span> <b>${Number(d.capacity) || 20}</b></div>
+            <div><span style="color:var(--text-muted);">Occupancy:</span> <b style="color:var(--color-mint-500);">${Math.max(Number(d.occupied) || 0, livePatients)}/${Number(d.capacity) || 20}</b></div>
+          </div>
+        </div>
+      `;
+      }).join('');
+    } catch (e) {
+      grid.innerHTML = `<div class="placeholder-panel"><p>Error loading departments: ${escapeHtml(e.message)}</p></div>`;
+    }
+  }
+
+  window.editDept = function(id) {
+    const d = deptsList.find(x => x.id === id || x._docId === id);
+    if (!d) return;
+    document.getElementById('deptModalTitle').textContent = 'Edit Department';
+    document.getElementById('deptEditId').value = d.id;
+    document.getElementById('deptName').value = d.name || '';
+    document.getElementById('deptCode').value = d.code || '';
+    document.getElementById('deptHead').value = d.head || '';
+    document.getElementById('deptWards').value = d.wardCount || 2;
+    document.getElementById('deptStaffCount').value = d.staffCount || 0;
+    document.getElementById('deptCapacity').value = d.capacity || 20;
+    document.getElementById('deptOccupied').value = d.occupied || 0;
+    openModal('deptModal');
+  };
+
+  window.deleteDept = async function(id) {
+    if (!confirm(`Delete department ${id}?`)) return;
+    try {
+      await window.ESH_Firebase.Departments.delete(id);
+      showToast(`Department ${id} deleted.`, 'success');
+      await loadDepartments();
+    } catch (err) {
+      showToast('Could not delete department: ' + err.message, 'error');
+    }
+  };
+
+  document.getElementById('btnAddDept')?.addEventListener('click', () => {
+    document.getElementById('deptModalTitle').textContent = 'Add Department';
+    document.getElementById('deptEditId').value = '';
+    document.getElementById('deptForm').reset();
+    openModal('deptModal');
+  });
+
+  document.getElementById('btnSyncDept')?.addEventListener('click', async () => {
+    await loadDepartments();
+    showToast('Departments synced with Firestore.', 'success');
+  });
+
+  document.getElementById('deptForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btnSaveDept');
+    btn.disabled = true;
+    try {
+      const payload = {
+        id: document.getElementById('deptEditId').value.trim() || undefined,
+        name: document.getElementById('deptName').value.trim(),
+        code: document.getElementById('deptCode').value.trim(),
+        head: document.getElementById('deptHead').value.trim(),
+        wardCount: Number(document.getElementById('deptWards').value),
+        staffCount: Number(document.getElementById('deptStaffCount').value),
+        capacity: Number(document.getElementById('deptCapacity').value),
+        occupied: Number(document.getElementById('deptOccupied').value)
+      };
+      await window.ESH_Firebase.Departments.save(payload);
+      closeModal('deptModal');
+      showToast(`Department ${payload.name} saved in Firestore.`, 'success');
+      await loadDepartments();
+    } catch (err) {
+      showToast('Could not save department: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.addEventListener('DOMContentLoaded', loadDepartments);
+  window.addEventListener('esh-firebase-state-changed', loadDepartments);
+</script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.staff == true
+        && request.auth.token.role in ['admin', 'doctor', 'receptionist', 'labtech']
+        && exists(/databases/$(database)/documents/staff/$(request.auth.uid))
+        && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.status == 'active'
+        && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == request.auth.token.role
+        && request.auth.token.get('sessionVersion', 0)
+          == get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.get('sessionVersion', 0);
+    }
+
+    function isAdmin() {
+      return isStaff() && request.auth.token.role == 'admin';
+    }
+
+    function hasAnyRole(roles) {
+      return isStaff() && request.auth.token.role in roles;
+    }
+
+    function patientCareRoles() {
+      return hasAnyRole(['admin', 'doctor', 'receptionist']);
+    }
+
+    function clinicalRoles() {
+      return hasAnyRole(['admin', 'doctor']);
+    }
+
+    match /staff/{staffId} {
+      allow read: if isAdmin()
+        || (isStaff() && (staffId == request.auth.uid || resource.data.uid == request.auth.uid));
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /patients/{patientId} {
+      allow read: if isStaff();
+      allow delete: if patientCareRoles();
+      allow create: if patientCareRoles()
+        && !request.resource.data.keys().hasAny([
+          'portalUid',
+          'portalAccess',
+          'portalInvitationHash',
+          'portalInvitationExpiresAt'
+        ]);
+      allow update: if patientCareRoles()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'portalUid',
+          'portalAccess',
+          'portalInvitationHash',
+          'portalInvitationExpiresAt'
+        ]);
+    }
+
+    match /appointments/{appointmentId} {
+      allow read: if patientCareRoles();
+      allow create, update, delete: if hasAnyRole(['admin', 'receptionist']);
+    }
+
+    match /departments/{departmentId} {
+      allow read: if isStaff();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /diagnoses/{diagnosisId} {
+      allow read, create, update, delete: if clinicalRoles();
+    }
+
+    match /prescriptions/{prescriptionId} {
+      allow read, create, update, delete: if clinicalRoles();
+    }
+
+    match /lab_requests/{labRequestId} {
+      allow read, create, update, delete: if hasAnyRole(['admin', 'doctor', 'labtech']);
+    }
+
+    match /lab_samples/{sampleId} {
+      allow read, create, update, delete: if hasAnyRole(['admin', 'doctor', 'labtech']);
+    }
+
+    match /lab_results/{resultId} {
+      allow read, create, update, delete: if hasAnyRole(['admin', 'doctor', 'labtech']);
+    }
+
+    match /lab_reports/{reportId} {
+      allow read, create, update, delete: if hasAnyRole(['admin', 'doctor', 'labtech']);
+    }
+
+    match /reports/{reportId} {
+      allow read, create, update, delete: if clinicalRoles();
+    }
+
+    match /medical_reports/{reportId} {
+      allow read, create, update, delete: if clinicalRoles();
+    }
+
+    match /encounter_notes/{noteId} {
+      allow read, create, update, delete: if clinicalRoles();
+    }
+
+    match /notifications/{notificationId} {
+      allow read, create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    match /ai_search_history/{entryId} {
+      allow read, delete: if isStaff() && resource.data.uid == request.auth.uid;
+      allow create, update: if isStaff() && request.resource.data.uid == request.auth.uid;
+    }
+
+    match /audit_logs/{logId} {
+      allow create: if isStaff()
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.actorRole == request.auth.token.role;
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /_system/{documentId} {
+      allow read, create, update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    match /_admin_invitations/{tokenId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

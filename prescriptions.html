@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prescriptions · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+<style>
+  .rx-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .rx-badge.Active { background: rgba(111, 175, 142, 0.16); color: var(--color-mint-500); }
+  .rx-badge.Completed { background: rgba(94, 140, 184, 0.16); color: var(--color-blue-500); }
+  .rx-badge.Discontinued { background: rgba(150, 150, 150, 0.16); color: var(--text-muted); }
+
+  .print-rx-sheet {
+    background: #ffffff;
+    color: #1a202c;
+    padding: 2.2rem;
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+    max-width: 650px;
+    margin: 0 auto;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .print-rx-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #2b6cb0;
+    padding-bottom: 1rem;
+    margin-bottom: 1.25rem;
+  }
+  .rx-symbol {
+    font-family: Georgia, serif;
+    font-size: 2.4rem;
+    font-weight: bold;
+    color: #2b6cb0;
+    line-height: 1;
+  }
+  @media print {
+    body * { visibility: hidden; }
+    #modalPrintRx, #modalPrintRx * { visibility: visible; }
+    #modalPrintRx { position: absolute; left: 0; top: 0; width: 100%; }
+    .modal-head, .modal-foot { display: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="avatar" id="sbAvatar">--</div>
+        <div class="topbar-user-block">
+          <div class="topbar-doctor-header">
+            <h1 class="topbar-doctor-name" id="sbUserName">—</h1>
+            <span class="topbar-doctor-role" id="sbUserRole">—</span>
+          </div>
+          <div class="crumb topbar-page-crumb">
+            <span class="topbar-page-tag">Prescriptions</span>
+            <span class="crumb-separator">·</span>
+            <span class="crumb-sub">Clinical / Medication Management</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>Prescription Pad & Medication Orders</h2>
+          <p>Prescribe medications, track dosage regimens, and generate verified pharmacy orders.</p>
+        </div>
+        <div class="page-header-actions" style="display:flex; align-items:center; gap:0.75rem;">
+          <div class="live-date-pill" id="liveDatePill" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.45rem 0.85rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:0.8rem; color:var(--text); box-shadow:var(--shadow-sm);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span id="rxLiveDate" style="font-weight:600;">Saturday, Oct 3, 2026</span>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnOpenIssueRx">+ Issue Prescription</button>
+          <button class="btn btn-outline btn-sm" id="btnRefreshRx">Sync</button>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <section class="stat-grid" style="margin-bottom:1.5rem;">
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg></div></div>
+          <div class="value" id="statTotalRx">--</div>
+          <div class="label">Total Prescriptions</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div></div>
+          <div class="value" id="statActiveRx">--</div>
+          <div class="label">Active Regimens</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div></div>
+          <div class="value" id="statTodayRx">--</div>
+          <div class="label">Prescribed Today</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box coral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div></div>
+          <div class="value" id="statCompletedRx">--</div>
+          <div class="label">Completed / Discontinued</div>
+        </div>
+      </section>
+
+      <!-- Filter Row -->
+      <div class="table-toolbar">
+        <div class="filter-row">
+          <select id="rxFilterStatus">
+            <option value="">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Completed">Completed</option>
+            <option value="Discontinued">Discontinued</option>
+          </select>
+          <select id="rxFilterDoctor">
+            <option value="">All Physicians</option>
+            <option value="Dr. Aisha Rao">Dr. Aisha Rao</option>
+            <option value="Dr. Meera Iyer">Dr. Meera Iyer</option>
+            <option value="Dr. Wen Zhao">Dr. Wen Zhao</option>
+          </select>
+          <input type="search" id="rxFilterSearch" placeholder="Search by patient, MRN, medication name…">
+        </div>
+      </div>
+
+      <!-- Prescriptions Table -->
+      <div class="table-card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Rx ID</th>
+              <th>Patient</th>
+              <th>Medication & Strength</th>
+              <th>Regimen & Frequency</th>
+              <th>Duration</th>
+              <th>Prescribed By</th>
+              <th>Date</th>
+              <th>Status</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="rxTableBody">
+            <tr><td colspan="9" style="text-align:center; padding:2rem; color:var(--text-muted);">Loading prescriptions…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ===================== Modal: Issue Prescription ===================== -->
+<div class="modal-overlay" id="modalIssueRx">
+  <div class="modal-card" style="max-width:580px;">
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:0.6rem;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+        <h3>Issue New Prescription</h3>
+      </div>
+      <button class="btn-icon" onclick="closeModal('modalIssueRx')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="formIssueRx">
+      <div class="modal-body">
+        <div class="field" style="margin-bottom:1rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Patient *</label>
+          <select id="rxNewPatient" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+            <option value="">Select a patient…</option>
+          </select>
+        </div>
+
+        <div class="field" style="margin-bottom:1rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Medication & Formulary Item *</label>
+          <input type="text" id="rxNewMedication" required list="formularyList" placeholder="e.g. Lisinopril 20mg" style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+          <datalist id="formularyList">
+            <option value="Lisinopril 20mg"></option>
+            <option value="Amlodipine 5mg"></option>
+            <option value="Atorvastatin 40mg"></option>
+            <option value="Metoprolol Tartrate 25mg"></option>
+            <option value="Sumatriptan 50mg"></option>
+            <option value="Metformin 500mg"></option>
+            <option value="Albuterol HFA Inhaler 90mcg"></option>
+            <option value="Gabapentin 300mg"></option>
+            <option value="Amoxicillin 500mg"></option>
+            <option value="Hydrochlorothiazide 12.5mg"></option>
+          </datalist>
+        </div>
+
+        <div class="form-grid-2" style="display:grid; grid-template-columns:1fr 1fr; gap:0.8rem; margin-bottom:1rem;">
+          <div class="field">
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Frequency & Regimen *</label>
+            <select id="rxNewFrequency" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+              <option value="Once daily PO">Once daily PO (Morning)</option>
+              <option value="Once daily (Night)">Once daily (Bedtime)</option>
+              <option value="Twice daily">Twice daily (Q12H)</option>
+              <option value="TID (3x daily)">Three times daily (TID)</option>
+              <option value="PRN at onset">As needed (PRN)</option>
+              <option value="Q4-6H PRN">Every 4-6 hours PRN</option>
+            </select>
+          </div>
+          <div class="field">
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Duration *</label>
+            <select id="rxNewDuration" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+              <option value="7 days">7 days</option>
+              <option value="14 days">14 days</option>
+              <option value="30 days" selected>30 days</option>
+              <option value="60 days">60 days</option>
+              <option value="90 days">90 days (Chronic Refill)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:1rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Clinical Directions / Instructions</label>
+          <textarea id="rxNewNotes" rows="2" placeholder="e.g. Take with water after breakfast. Monitor resting BP." style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text); resize:vertical;"></textarea>
+        </div>
+
+        <div style="background:rgba(94, 140, 184, 0.1); border:1px solid rgba(94, 140, 184, 0.25); border-radius:var(--radius-sm); padding:0.75rem 0.9rem; font-size:0.78rem; display:flex; gap:0.6rem; align-items:center;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500); flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <div>Prescription will be automatically saved to Cloud Firestore and added to the patient's active chart.</div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalIssueRx')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitRx">Authorize & Issue Rx</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===================== Modal: Print Prescription ===================== -->
+<div class="modal-overlay" id="modalPrintRx">
+  <div class="modal-card" style="max-width:700px;">
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:0.6rem;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-mint-500);"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        <h3>Official Medical Prescription</h3>
+      </div>
+      <button class="btn-icon" onclick="closeModal('modalPrintRx')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" style="padding:1rem;">
+      <div class="print-rx-sheet" id="printRxSheet">
+        <div class="print-rx-header">
+          <div>
+            <h2 style="color:#1a365d; margin:0 0 0.2rem; font-size:1.4rem;">ES HOSPITAL & CLINICAL CENTER</h2>
+            <div style="font-size:0.85rem; color:#4a5568;">Department of Clinical Medicine · MedIndex ESH</div>
+            <div style="font-size:0.78rem; color:#718096;">Lic. #MED-884920 · 104 Parkway Blvd, Boston MA</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-weight:700; color:#2b6cb0; font-size:1.05rem;" id="printRxId">RX-501</div>
+            <div style="font-size:0.82rem; color:#718096;" id="printRxDate">Oct 3, 2026</div>
+          </div>
+        </div>
+
+        <div style="background:#edf2f7; padding:0.85rem 1rem; border-radius:6px; margin-bottom:1.5rem; display:grid; grid-template-columns:2fr 1fr; gap:0.5rem; font-size:0.88rem;">
+          <div><b>Patient:</b> <span id="printPatientName">Eleanor Vance</span></div>
+          <div><b>MRN:</b> <span id="printPatientMrn">MRN-10492</span></div>
+          <div><b>Prescribing Physician:</b> <span id="printDoctorName">Dr. Aisha Rao</span></div>
+          <div><b>Status:</b> <span id="printRxStatus" style="color:#2f855a; font-weight:700;">Active</span></div>
+        </div>
+
+        <div style="display:flex; align-items:flex-start; gap:1.2rem; margin-bottom:1.5rem;">
+          <div class="rx-symbol">℞</div>
+          <div style="flex:1;">
+            <div style="font-size:1.35rem; font-weight:700; color:#1a202c; margin-bottom:0.35rem;" id="printMedication">Lisinopril 20mg Tablets</div>
+            <div style="font-size:0.95rem; color:#2d3748; margin-bottom:0.25rem;"><b>Sig / Directions:</b> <span id="printFrequency">Take 1 tablet by mouth once daily in the morning</span></div>
+            <div style="font-size:0.88rem; color:#4a5568;"><b>Duration / Quantity:</b> <span id="printDuration">30 days (30 tabs) · Refills: 2</span></div>
+            <div style="font-size:0.85rem; color:#718096; margin-top:0.6rem; font-style:italic;" id="printNotes">Take every morning with a full glass of water. Monitor blood pressure weekly.</div>
+          </div>
+        </div>
+
+        <div style="border-top:1px dashed #cbd5e0; padding-top:1.25rem; display:flex; justify-content:space-between; align-items:flex-end;">
+          <div>
+            <div style="font-size:0.75rem; color:#a0aec0; font-family:monospace;">DIGITAL SIGNATURE VERIFIED: #ESH-MD-AUTH-OK</div>
+            <div style="font-size:0.8rem; color:#718096;">Electronically transmitted to Hospital Pharmacy</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="border-bottom:1px solid #718096; width:180px; margin-bottom:0.3rem; height:24px;"></div>
+            <div style="font-size:0.8rem; font-weight:600; color:#2d3748;" id="printDoctorSign">Dr. Aisha Rao, MD</div>
+            <div style="font-size:0.75rem; color:#718096;">Attending Physician</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('modalPrintRx')">Close</button>
+      <button class="btn btn-primary btn-sm" onclick="window.print()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Print Prescription
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const pageUser = getCurrentUser() || {};
+  if (pageUser.name) {
+    document.getElementById('sbUserName').textContent = pageUser.name;
+    document.getElementById('sbUserRole').textContent = pageUser.roleLabel || 'Senior Physician';
+    document.getElementById('sbAvatar').textContent = pageUser.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+  }
+
+  // Update live date
+  function updateDate() {
+    const now = new Date();
+    const str = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+    const el = document.getElementById('rxLiveDate');
+    if (el) el.textContent = str;
+  }
+  updateDate();
+
+  let allPrescriptions = [];
+  let allPatients = [];
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
+  async function loadData() {
+    const tbody = document.getElementById('rxTableBody');
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:2rem; color:var(--text-muted);">Syncing prescriptions with Firestore…</td></tr>';
+
+    try {
+      if (window.ESH_Firebase) {
+        allPrescriptions = await window.ESH_Firebase.Prescriptions.getAll();
+        allPatients = await window.ESH_Firebase.Patients.getAll();
+      }
+    } catch (e) {
+      console.warn('Error loading prescriptions:', e);
+      if (typeof showToast === 'function') showToast('Could not load prescriptions: ' + e.message, 'error');
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:2rem; color:var(--color-coral-500);">Error loading prescriptions: ${escapeHtml(e.message)}</td></tr>`;
+      return;
+    }
+
+    populatePatientSelect();
+    renderStats();
+    renderTable();
+  }
+
+  function populatePatientSelect() {
+    const sel = document.getElementById('rxNewPatient');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Select a patient…</option>' +
+      allPatients.map(p => `<option value="${escapeHtml(p.mrn)}|${escapeHtml(p.name)}">${escapeHtml(p.name)} (${escapeHtml(p.mrn)} · ${escapeHtml(p.department || 'General')})</option>`).join('');
+  }
+
+  function renderStats() {
+    const total = allPrescriptions.length;
+    const active = allPrescriptions.filter(r => r.status === 'Active').length;
+    const completed = allPrescriptions.filter(r => r.status !== 'Active').length;
+    const todayStr = new Date().toISOString().split('T')[0];
+    const today = allPrescriptions.filter(r => r.date === todayStr).length;
+
+    document.getElementById('statTotalRx').textContent = total;
+    document.getElementById('statActiveRx').textContent = active;
+    document.getElementById('statTodayRx').textContent = today;
+    document.getElementById('statCompletedRx').textContent = completed;
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('rxTableBody');
+    const filterStatus = document.getElementById('rxFilterStatus').value;
+    const filterDoctor = document.getElementById('rxFilterDoctor').value;
+    const search = (document.getElementById('rxFilterSearch').value || '').toLowerCase().trim();
+
+    let list = allPrescriptions.slice();
+    if (filterStatus) list = list.filter(r => r.status === filterStatus);
+    if (filterDoctor) list = list.filter(r => r.doctor === filterDoctor);
+    if (search) {
+      list = list.filter(r =>
+        (r.patientName && r.patientName.toLowerCase().includes(search)) ||
+        (r.mrn && r.mrn.toLowerCase().includes(search)) ||
+        (r.medication && r.medication.toLowerCase().includes(search)) ||
+        (r.id && r.id.toLowerCase().includes(search))
+      );
+    }
+
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:2.5rem; color:var(--text-muted);">No prescriptions found matching criteria.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(rx => `
+      <tr>
+        <td style="font-family:var(--font-mono); font-weight:600; color:var(--color-blue-500);">${escapeHtml(rx.id)}</td>
+        <td>
+          <div style="font-weight:600; color:var(--text);">${escapeHtml(rx.patientName)}</div>
+          <div style="font-size:0.75rem; color:var(--text-muted); font-family:var(--font-mono);">${escapeHtml(rx.mrn)}</div>
+        </td>
+        <td><b style="color:var(--text);">${escapeHtml(rx.medication)}</b></td>
+        <td><span style="font-size:0.85rem; color:var(--text-muted);">${escapeHtml(rx.frequency)}</span></td>
+        <td>${escapeHtml(rx.duration)}</td>
+        <td>${escapeHtml(rx.doctor)}</td>
+        <td style="font-size:0.82rem; color:var(--text-muted);">${escapeHtml(rx.date)}</td>
+        <td><span class="rx-badge ${escapeHtml(rx.status)}">${escapeHtml(rx.status)}</span></td>
+        <td style="text-align:right; white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" style="padding:0.25rem 0.6rem; font-size:0.75rem;" onclick="viewPrintRx('${escapeHtml(rx.id)}')">View / Print</button>
+          ${rx.status === 'Active' ? `<button class="btn btn-outline btn-sm" style="padding:0.25rem 0.6rem; font-size:0.75rem; color:var(--color-amber-500); margin-left:0.3rem;" onclick="discontinueRx('${escapeHtml(rx.id)}')">Stop</button>` : ''}
+          <button class="btn btn-outline btn-sm" style="padding:0.25rem 0.5rem; font-size:0.75rem; color:var(--color-coral-500); margin-left:0.3rem;" onclick="deleteRx('${escapeHtml(rx.id)}')">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  window.viewPrintRx = function(id) {
+    const rx = allPrescriptions.find(r => r.id === id);
+    if (!rx) return;
+
+    document.getElementById('printRxId').textContent = rx.id;
+    document.getElementById('printRxDate').textContent = rx.date;
+    document.getElementById('printPatientName').textContent = rx.patientName;
+    document.getElementById('printPatientMrn').textContent = rx.mrn;
+    document.getElementById('printDoctorName').textContent = rx.doctor;
+    document.getElementById('printDoctorSign').textContent = `${rx.doctor}, MD`;
+    document.getElementById('printRxStatus').textContent = rx.status;
+    document.getElementById('printMedication').textContent = rx.medication;
+    document.getElementById('printFrequency').textContent = rx.frequency;
+    document.getElementById('printDuration').textContent = rx.duration;
+    document.getElementById('printNotes').textContent = rx.notes || 'Take as directed by physician.';
+
+    openModal('modalPrintRx');
+  };
+
+  window.discontinueRx = async function(id) {
+    if (!confirm(`Are you sure you want to discontinue prescription ${id}?`)) return;
+    try {
+      if (window.ESH_Firebase) {
+        await window.ESH_Firebase.Prescriptions.discontinue(id);
+      }
+      showToast(`Prescription ${id} discontinued.`, 'info');
+      await loadData();
+    } catch (e) {
+      showToast('Error: ' + e.message, 'error');
+    }
+  };
+
+  window.deleteRx = async function(id) {
+    if (!confirm(`Permanently delete prescription ${id}?`)) return;
+    try {
+      await window.ESH_Firebase.Prescriptions.delete(id);
+      allPrescriptions = allPrescriptions.filter(r => r.id !== id && r._docId !== id);
+      renderStats();
+      renderTable();
+      showToast(`Prescription ${id} deleted.`, 'success');
+    } catch (e) {
+      showToast('Error deleting prescription: ' + e.message, 'error');
+    }
+  };
+
+  // Wire search / filters
+  document.getElementById('rxFilterStatus').addEventListener('change', renderTable);
+  document.getElementById('rxFilterDoctor').addEventListener('change', renderTable);
+  document.getElementById('rxFilterSearch').addEventListener('input', renderTable);
+  document.getElementById('btnRefreshRx').addEventListener('click', () => {
+    loadData();
+    showToast('Prescriptions synchronized', 'success');
+  });
+
+  // Modal Open
+  document.getElementById('btnOpenIssueRx').addEventListener('click', () => {
+    openModal('modalIssueRx');
+  });
+
+  // Form Submit
+  document.getElementById('formIssueRx').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const patVal = document.getElementById('rxNewPatient').value;
+    if (!patVal) {
+      showToast('Please select a patient.', 'error');
+      return;
+    }
+    const [mrn, name] = patVal.split('|');
+    const medication = document.getElementById('rxNewMedication').value.trim();
+    const frequency = document.getElementById('rxNewFrequency').value;
+    const duration = document.getElementById('rxNewDuration').value;
+    const notes = document.getElementById('rxNewNotes').value.trim();
+
+    const u = getCurrentUser() || {};
+    const doctorName = u.name || 'Dr. Aisha Rao';
+
+    const newRx = {
+      mrn,
+      patientId: mrn,
+      patientName: name,
+      medication,
+      frequency,
+      duration,
+      notes,
+      doctor: doctorName,
+      status: 'Active'
+    };
+
+    const submitBtn = document.getElementById('btnSubmitRx');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Saving…';
+
+    try {
+      if (window.ESH_Firebase) {
+        await window.ESH_Firebase.Prescriptions.create(newRx);
+      }
+      showToast(`Prescription authorized for ${name}!`, 'success');
+      closeModal('modalIssueRx');
+      document.getElementById('formIssueRx').reset();
+      await loadData();
+    } catch (err) {
+      showToast('Error issuing prescription: ' + err.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Authorize & Issue Rx';
+    }
+  });
+
+  // Load initial data
+  window.addEventListener('DOMContentLoaded', loadData);
+  if (document.readyState !== 'loading') loadData();
+</script>
+</body>
+</html>

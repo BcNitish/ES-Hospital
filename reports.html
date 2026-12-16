@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Medical Reports · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <h1>Medical Reports</h1>
+          <div class="crumb">Clinical / Medical Reports & Summaries</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-identity">
+          <div class="avatar" id="sbAvatar">--</div>
+          <div class="who">
+            <b id="sbUserName">—</b>
+            <span id="sbUserRole">—</span>
+          </div>
+        </div>
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>Medical Reports & Summaries</h2>
+          <p>Generate, review, and export patient clinical documentation and discharge summaries.</p>
+        </div>
+        <div class="page-header-actions" style="display:flex; align-items:center; gap:0.75rem;">
+          <div class="live-date-pill" id="liveDatePill" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.45rem 0.85rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:0.8rem; color:var(--text); box-shadow:var(--shadow-sm);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span id="reportLiveDate" style="font-weight:600;">Saturday, Oct 3, 2026</span>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnOpenCreateReport">+ Generate Report</button>
+          <button class="btn btn-outline btn-sm" id="btnRefreshReports">Sync</button>
+        </div>
+      </div>
+
+      <div data-role-only="doctor,admin">
+        <!-- Quick Stats -->
+        <section class="stat-grid" style="margin-bottom:1.5rem;">
+          <div class="stat-card">
+            <div class="row-top"><div class="icon-box blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div></div>
+            <div class="value" id="statTotalReports">--</div>
+            <div class="label">Total Generated Reports</div>
+          </div>
+          <div class="stat-card">
+            <div class="row-top"><div class="icon-box mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div></div>
+            <div class="value" id="statCardioReports">--</div>
+            <div class="label">Cardiology & ECG Reports</div>
+          </div>
+          <div class="stat-card">
+            <div class="row-top"><div class="icon-box amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6l-6 10a1 1 0 0 0 1 1.5h14a1 1 0 0 0 1-1.5L14 9V3"/></svg></div></div>
+            <div class="value" id="statLabReports">--</div>
+            <div class="label">Pathology & Lab Analyses</div>
+          </div>
+          <div class="stat-card">
+            <div class="row-top"><div class="icon-box coral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/></svg></div></div>
+            <div class="value" id="statDischargeReports">--</div>
+            <div class="label">Discharge Summaries</div>
+          </div>
+        </section>
+
+        <!-- Filter Row -->
+        <div class="table-toolbar">
+          <div class="filter-row">
+            <select id="reportFilterType">
+              <option value="">All Report Types</option>
+              <option value="Cardiology ECG">Cardiology ECG</option>
+              <option value="Neurology Consultation">Neurology Consultation</option>
+              <option value="Pathology Lab Analysis">Pathology Lab Analysis</option>
+              <option value="Discharge Summary">Discharge Summary</option>
+              <option value="Pediatric Wellness">Pediatric Wellness</option>
+            </select>
+            <select id="reportFilterStatus">
+              <option value="">All Statuses</option>
+              <option value="Finalized">Finalized</option>
+              <option value="Approved">Approved</option>
+              <option value="Pending Review">Pending Review</option>
+            </select>
+            <input type="search" id="reportFilterSearch" placeholder="Search patient name, MRN, report ID…">
+          </div>
+        </div>
+
+        <!-- Reports Table -->
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Report ID</th>
+                <th>Date</th>
+                <th>Patient Name</th>
+                <th>MRN</th>
+                <th>Category</th>
+                <th>Authoring Doctor</th>
+                <th>Clinical Summary</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="reportsTableBody">
+              <tr class="empty-row"><td colspan="9">Loading clinical reports…</td></tr>
+            </tbody>
+          </table>
+          <div class="pagination">
+            <span class="info" id="reportsPageInfo">Showing reports</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="placeholder-panel restricted role-panel" data-role-only="receptionist,labtech">
+        <div class="icon-box coral" style="width:52px;height:52px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+        <div>
+          <span class="role-tag" style="color:var(--color-coral-500); background:var(--color-coral-100);">Restricted</span>
+          <h3>Clinical Access Required</h3>
+          <p>Generating and reviewing medical reports is restricted to Doctor and Administrator roles.</p>
+          <a href="dashboard.html" class="btn btn-outline btn-sm">Back to Dashboard</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Modal: Generate Medical Report -->
+<div class="modal-overlay" id="createReportModal">
+  <div class="modal-card" style="max-width:560px;">
+    <div class="modal-head">
+      <h3>Generate Clinical Medical Report</h3>
+      <button class="btn-icon" onclick="closeModal('createReportModal')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="createReportForm">
+      <div class="modal-body">
+        <div class="form-grid-2" style="margin-bottom:.8rem;">
+          <div class="field">
+            <label style="font-size:.78rem; font-weight:600; display:block; margin-bottom:.3rem;">Patient Name *</label>
+            <input type="text" id="repPatientName" required placeholder="e.g. Eleanor Vance" style="width:100%; padding:.6rem .8rem; font-size:.84rem; background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);">
+          </div>
+          <div class="field">
+            <label style="font-size:.78rem; font-weight:600; display:block; margin-bottom:.3rem;">MRN *</label>
+            <input type="text" id="repMRN" required placeholder="e.g. MRN-10492" style="width:100%; padding:.6rem .8rem; font-size:.84rem; font-family:var(--font-mono); background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);">
+          </div>
+        </div>
+
+        <div class="form-grid-2" style="margin-bottom:.8rem;">
+          <div class="field">
+            <label style="font-size:.78rem; font-weight:600; display:block; margin-bottom:.3rem;">Report Category *</label>
+            <select id="repType" required style="width:100%; padding:.6rem .8rem; font-size:.84rem; background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);">
+              <option value="Cardiology ECG">Cardiology ECG</option>
+              <option value="Neurology Consultation">Neurology Consultation</option>
+              <option value="Pathology Lab Analysis">Pathology Lab Analysis</option>
+              <option value="Discharge Summary">Discharge Summary</option>
+              <option value="Pediatric Wellness">Pediatric Wellness</option>
+            </select>
+          </div>
+          <div class="field">
+            <label style="font-size:.78rem; font-weight:600; display:block; margin-bottom:.3rem;">Authoring Physician *</label>
+            <input type="text" id="repDoctor" required value="Dr. Aisha Rao" style="width:100%; padding:.6rem .8rem; font-size:.84rem; background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);">
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:.8rem;">
+          <label style="font-size:.78rem; font-weight:600; display:block; margin-bottom:.3rem;">Clinical Observations / Diagnosis *</label>
+          <textarea id="repFindings" rows="3" required placeholder="e.g. Normal sinus rhythm with occasional premature ventricular contractions (PVCs). Blood pressure well-controlled on current ACE inhibitor." style="width:100%; padding:.6rem .8rem; font-size:.84rem; background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text); resize:vertical;"></textarea>
+        </div>
+
+        <div class="field" style="margin-bottom:.8rem;">
+          <label style="font-size:.78rem; font-weight:600; display:block; margin-bottom:.3rem;">Recommendations & Care Plan</label>
+          <textarea id="repPlan" rows="2" placeholder="e.g. Continue Lisinopril 10mg daily. Repeat 24-hr Holter monitor in 6 months." style="width:100%; padding:.6rem .8rem; font-size:.84rem; background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text); resize:vertical;"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('createReportModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btnSaveReport">Save & Finalize</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: View Printable Medical Report -->
+<div class="modal-overlay" id="viewReportModal">
+  <div class="modal-card" style="max-width:680px;">
+    <div class="modal-head">
+      <h3 id="viewReportHeader">Clinical Medical Report</h3>
+      <button class="btn-icon" onclick="closeModal('viewReportModal')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body" id="printableReportContent" style="padding:1.8rem; background:var(--surface);">
+      <!-- Rendered dynamically -->
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('viewReportModal')">Close</button>
+      <button class="btn btn-primary btn-sm" onclick="window.print()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        Print / Export PDF
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const pageUser = getCurrentUser();
+  if (pageUser && !['doctor', 'admin'].includes(pageUser.role)) {
+    location.replace('dashboard.html');
+  }
+
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
+  let reportsList = [];
+
+  async function loadReports() {
+    const tbody = document.getElementById('reportsTableBody');
+    if (tbody) tbody.innerHTML = '<tr class="empty-row"><td colspan="9">Syncing medical reports from Cloud Firestore…</td></tr>';
+    try {
+      if (window.ESH_Firebase?.Reports) {
+        reportsList = await window.ESH_Firebase.Reports.getAll();
+      }
+      renderStats();
+      renderTable();
+    } catch (err) {
+      console.error('Error loading reports:', err);
+      if (tbody) tbody.innerHTML = `<tr class="empty-row"><td colspan="9">Failed to load reports: ${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  function updateLiveDate() {
+    const el = document.getElementById('reportLiveDate');
+    if (el) el.textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+  }
+  updateLiveDate();
+
+  function renderStats() {
+    document.getElementById('statTotalReports').textContent = reportsList.length;
+    document.getElementById('statCardioReports').textContent = reportsList.filter(r => (r.type || '').includes('Cardio')).length;
+    document.getElementById('statLabReports').textContent = reportsList.filter(r => (r.type || '').includes('Lab')).length;
+    document.getElementById('statDischargeReports').textContent = reportsList.filter(r => (r.type || '').includes('Discharge')).length;
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('reportsTableBody');
+    if (!tbody) return;
+
+    const type = document.getElementById('reportFilterType').value;
+    const status = document.getElementById('reportFilterStatus').value;
+    const q = (document.getElementById('reportFilterSearch').value || '').trim().toLowerCase();
+
+    const filtered = reportsList.filter(r => {
+      if (type && r.type !== type) return false;
+      if (status && r.status !== status) return false;
+      if (q) {
+        const text = `${r.patientName || ''} ${r.mrn || ''} ${r.id || ''} ${r.doctor || ''} ${r.type || ''} ${r.title || ''}`.toLowerCase();
+        if (!text.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="9">No medical reports found matching your filters.</td></tr>`;
+      document.getElementById('reportsPageInfo').textContent = 'Showing 0 reports';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(r => `
+      <tr>
+        <td><span style="font-family:var(--font-mono); font-weight:700; font-size:.78rem; color:var(--color-blue-600);">${escapeHtml(r.id)}</span></td>
+        <td><span style="font-size:.8rem; color:var(--text-muted);">${escapeHtml(r.date || '')}</span></td>
+        <td><b style="color:var(--text);">${escapeHtml(r.patientName)}</b></td>
+        <td><span style="font-family:var(--font-mono); font-size:.75rem; color:var(--text-muted);">${escapeHtml(r.mrn)}</span></td>
+        <td><span class="badge" style="background:rgba(94,140,184,.15); color:var(--color-blue-600); font-size:.72rem;">${escapeHtml(r.type || r.title)}</span></td>
+        <td>${escapeHtml(r.doctor)}</td>
+        <td><span style="font-size:.8rem; max-width:280px; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(r.summary || r.findings || '')}</span></td>
+        <td>
+          <span class="badge" style="background:${r.status === 'Finalized' ? 'var(--color-mint-100)' : 'var(--color-blue-100)'}; color:${r.status === 'Finalized' ? 'var(--color-mint-500)' : 'var(--color-blue-500)'}; font-size:.7rem; font-weight:600; padding:.2rem .5rem; border-radius:99px;">
+            ${escapeHtml(r.status || 'Finalized')}
+          </span>
+        </td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" style="padding:.2rem .55rem; font-size:.74rem;" onclick="viewReportDetails('${escapeHtml(r.id)}')">View</button>
+          <button class="btn btn-outline btn-sm" style="padding:.2rem .5rem; font-size:.74rem; color:var(--color-coral-500); margin-left:.3rem;" onclick="deleteReport('${escapeHtml(r.id)}')">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+
+    document.getElementById('reportsPageInfo').textContent = `Showing 1–${filtered.length} of ${filtered.length} clinical reports`;
+  }
+
+  window.deleteReport = async function(reportId) {
+    if (!confirm(`Delete clinical report ${reportId}?`)) return;
+    try {
+      await window.ESH_Firebase.Reports.delete(reportId);
+      reportsList = reportsList.filter(x => x.id !== reportId && x._docId !== reportId);
+      renderStats();
+      renderTable();
+      showToast(`Report ${reportId} deleted.`, 'success');
+    } catch (err) {
+      showToast('Could not delete report: ' + err.message, 'error');
+    }
+  };
+
+  window.viewReportDetails = function(reportId) {
+    const r = reportsList.find(x => x.id === reportId);
+    if (!r) return;
+
+    document.getElementById('viewReportHeader').textContent = `${r.type || r.title} · ${r.id}`;
+    const box = document.getElementById('printableReportContent');
+
+    box.innerHTML = `
+      <div style="border-bottom:2px solid var(--color-blue-500); padding-bottom:.8rem; margin-bottom:1.2rem; display:flex; justify-content:space-between; align-items:flex-end;">
+        <div>
+          <h2 style="font-family:var(--font-display); font-size:1.3rem; margin:0 0 .2rem; color:var(--text);">ES HOSPITAL</h2>
+          <div style="font-size:.76rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em;">Department of Clinical Records & Diagnostic Services</div>
+        </div>
+        <div style="text-align:right; font-family:var(--font-mono); font-size:.78rem; color:var(--color-blue-600);">
+          <b>${escapeHtml(r.id)}</b><br><span style="color:var(--text-muted); font-size:.72rem;">${escapeHtml(r.date || '')}</span>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; padding:.9rem 1rem; background:var(--ink-100); border-radius:var(--radius-sm); margin-bottom:1.2rem; font-size:.82rem;">
+        <div><span style="color:var(--text-muted);">Patient Name:</span> <b>${escapeHtml(r.patientName)}</b></div>
+        <div><span style="color:var(--text-muted);">MRN:</span> <b style="font-family:var(--font-mono);">${escapeHtml(r.mrn)}</b></div>
+        <div><span style="color:var(--text-muted);">Attending Physician:</span> <b>${escapeHtml(r.doctor)}</b></div>
+        <div><span style="color:var(--text-muted);">Report Type:</span> <b>${escapeHtml(r.type || r.title)}</b></div>
+      </div>
+
+      <div style="margin-bottom:1.2rem;">
+        <h4 style="font-size:.86rem; text-transform:uppercase; letter-spacing:.05em; color:var(--color-blue-500); margin-bottom:.4rem;">Clinical Findings & Observations</h4>
+        <p style="font-size:.88rem; line-height:1.6; color:var(--text); background:var(--paper); padding:.8rem 1rem; border-radius:var(--radius-sm); border:1px solid var(--border);">${escapeHtml(r.summary || r.findings || '')}</p>
+      </div>
+
+      <div style="margin-bottom:1.5rem;">
+        <h4 style="font-size:.86rem; text-transform:uppercase; letter-spacing:.05em; color:var(--color-mint-500); margin-bottom:.4rem;">Care Plan & Recommendations</h4>
+        <p style="font-size:.88rem; line-height:1.6; color:var(--text); background:var(--paper); padding:.8rem 1rem; border-radius:var(--radius-sm); border:1px solid var(--border);">${escapeHtml(r.plan || 'No specific post-care requirements noted.')}</p>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; border-top:1px dashed var(--border); padding-top:1.2rem; font-size:.78rem; color:var(--text-muted);">
+        <div>
+          <span>Electronically Verified & Signed by:</span><br>
+          <b style="color:var(--text); font-size:.85rem;">${escapeHtml(r.doctor)}</b> (ES Hospital)
+        </div>
+        <div style="font-family:var(--font-mono); font-size:.72rem;">
+          Status: <b style="color:var(--color-mint-500);">${escapeHtml(r.status || 'Finalized')}</b>
+        </div>
+      </div>
+    `;
+
+    openModal('viewReportModal');
+  };
+
+  document.getElementById('btnOpenCreateReport')?.addEventListener('click', () => openModal('createReportModal'));
+
+  document.getElementById('createReportForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btnSaveReport');
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
+
+    const repMrn = document.getElementById('repMRN').value.trim();
+    const repType = document.getElementById('repType').value;
+    const summaryText = document.getElementById('repFindings').value.trim();
+    const newReport = {
+      id: 'REP-' + Math.floor(200 + Math.random() * 800),
+      date: new Date().toISOString().split('T')[0],
+      patientName: document.getElementById('repPatientName').value.trim(),
+      mrn: repMrn,
+      patientId: repMrn,
+      title: `${repType} — ${document.getElementById('repPatientName').value.trim()}`,
+      type: repType,
+      doctor: document.getElementById('repDoctor').value.trim(),
+      summary: summaryText,
+      findings: summaryText,
+      plan: document.getElementById('repPlan').value.trim(),
+      status: 'Finalized'
+    };
+
+    try {
+      await window.ESH_Firebase.Reports.create(newReport);
+      showToast(`Medical report ${newReport.id} saved to Cloud Firestore.`, 'success');
+      closeModal('createReportModal');
+      document.getElementById('createReportForm').reset();
+      await loadReports();
+    } catch (err) {
+      showToast('Could not save report: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save & Finalize';
+    }
+  });
+
+  document.getElementById('reportFilterType')?.addEventListener('change', renderTable);
+  document.getElementById('reportFilterStatus')?.addEventListener('change', renderTable);
+  document.getElementById('reportFilterSearch')?.addEventListener('input', renderTable);
+  document.getElementById('btnRefreshReports')?.addEventListener('click', async () => {
+    showToast('Syncing reports from Firestore…', 'info');
+    await loadReports();
+    showToast('Medical reports synced.', 'success');
+  });
+
+  window.addEventListener('DOMContentLoaded', loadReports);
+  if (document.readyState !== 'loading') loadReports();
+</script>
+</body>
+</html>

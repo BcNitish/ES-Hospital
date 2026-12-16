@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Index Analyzer · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div style="flex:1;min-width:0;">
+          <h1>Index Analyzer</h1>
+          <div class="crumb">Performance / Index Analyzer</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-identity">
+          <div class="avatar" id="sbAvatar">--</div>
+          <div class="who">
+            <b id="sbUserName">—</b>
+            <span id="sbUserRole">—</span>
+          </div>
+        </div>
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div style="flex:1;min-width:0;">
+          <h2>Index Analyzer</h2>
+          <p>Inspect query plans and index health across the record database.</p>
+        </div>
+      </div>
+
+      <div class="placeholder-panel role-panel" data-role-only="admin">
+        <div class="icon-box amber" style="width:52px;height:52px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg></div>
+        <div>
+          <span class="role-tag">Index Analyzer</span>
+          <h3>Deep Index Diagnostics</h3>
+          <ul class="feature-checklist">
+              <li class="pending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Create & manage indexes (B-Tree, Hash, Composite)</span></li>
+              <li class="pending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Run a query with and without an index</span></li>
+              <li class="pending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Compare execution time side-by-side</span></li>
+              <li class="pending"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Flag fragmented indexes for rebuild</span></li>
+          </ul>
+          <div class="analyzer-grid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;margin-top:1rem;">
+            <div class="stat-card"><span class="stat-label">Collections</span><b id="indexCollectionCount">—</b></div>
+            <div class="stat-card"><span class="stat-label">Documents scanned</span><b id="indexDocumentCount">—</b></div>
+            <div class="stat-card"><span class="stat-label">Last scan</span><b id="indexScanTime">—</b></div>
+          </div>
+          <div style="display:grid;grid-template-columns:minmax(180px,1fr) 180px auto;gap:.65rem;margin-top:1rem;">
+            <select id="indexCollection" class="form-control"><option value="patients">patients</option><option value="appointments">appointments</option><option value="staff">staff</option><option value="lab_requests">lab_requests</option><option value="departments">departments</option></select>
+            <select id="indexField" class="form-control"><option value="status">status</option><option value="role">role</option><option value="department">department</option><option value="date">date</option></select>
+            <button id="runIndexBenchmark" class="btn btn-primary" type="button">Run Benchmark</button>
+          </div>
+          <div id="indexBenchmark" style="margin-top:1rem;"></div>
+          <div id="indexRecommendations" style="margin-top:1rem;"></div>
+        </div>
+      </div>
+      <div class="placeholder-panel restricted role-panel" data-role-only="doctor,receptionist,labtech">
+        <div class="icon-box coral" style="width:52px;height:52px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></svg></div>
+        <div>
+          <span class="role-tag" style="color:var(--color-coral-500); background:var(--color-coral-100);">Restricted</span>
+          <h3>Not part of your role</h3>
+          <p>Index performance tooling is a database-administration feature reserved for Admin accounts. Ask your system admin if you need query performance data.</p>
+          <a href="dashboard.html" class="btn btn-outline btn-sm">Back to Dashboard</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const pageUser = getCurrentUser();
+  if (pageUser && !['admin'].includes(pageUser.role)) {
+    location.replace('dashboard.html');
+  }
+
+  const collections = ['patients', 'appointments', 'staff', 'lab_requests', 'departments'];
+  const escapeText = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
+
+  async function scanCollections() {
+    await ESH_Firebase.assertStaffAccess('admin');
+    if (!ESH_Firebase?.db) throw new Error('Firestore is unavailable.');
+    const started = performance.now();
+    let documents = 0;
+    for (const collection of collections) {
+      const snap = await ESH_Firebase.db.collection(collection).limit(500).get();
+      documents += snap.size;
+    }
+    ESH_Firebase._markOnline?.();
+    document.getElementById('indexCollectionCount').textContent = collections.length;
+    document.getElementById('indexDocumentCount').textContent = documents.toLocaleString();
+    document.getElementById('indexScanTime').textContent = `${Math.round(performance.now() - started)} ms`;
+    document.getElementById('indexRecommendations').innerHTML = '<div style="background:var(--surface-2,rgba(255,255,255,.03));border:1px solid var(--border);border-radius:var(--radius-md);padding:1rem;"><b>Index recommendations</b><ul class="feature-checklist" style="margin-top:.65rem;"><li>Composite index: <code>' + escapeText(document.getElementById('indexCollection').value) + ' (status ASC, date DESC)</code></li><li>Composite index: <code>staff (role ASC, status ASC)</code></li><li>Review unused indexes periodically in the Firebase console.</li></ul></div>';
+  }
+
+  document.getElementById('runIndexBenchmark').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const output = document.getElementById('indexBenchmark');
+    const collection = document.getElementById('indexCollection').value;
+    const field = document.getElementById('indexField').value;
+    button.disabled = true;
+    output.textContent = 'Running benchmark…';
+    try {
+      await ESH_Firebase.assertStaffAccess('admin');
+      const start = performance.now();
+      const snap = await ESH_Firebase.db.collection(collection).get();
+      const fullScanMs = performance.now() - start;
+      const queryStart = performance.now();
+      const filtered = await ESH_Firebase.db.collection(collection).where(field, '!=', '__none__').limit(100).get();
+      output.innerHTML = '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem;"><div class="stat-card"><span class="stat-label">Documents read</span><b>' + snap.size + '</b></div><div class="stat-card"><span class="stat-label">Full collection scan</span><b>' + fullScanMs.toFixed(1) + ' ms</b></div><div class="stat-card"><span class="stat-label">Filtered query</span><b>' + (performance.now() - queryStart).toFixed(1) + ' ms · ' + filtered.size + ' matched</b></div></div>';
+      await scanCollections();
+    } catch (error) {
+      output.innerHTML = '<div class="form-error" style="display:flex;margin:0">' + escapeText(error.message || 'Benchmark failed.') + '</div>';
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  scanCollections().catch((error) => {
+    document.getElementById('indexBenchmark').innerHTML = '<div class="form-error" style="display:flex;margin:0">' + escapeText(error.message) + '</div>';
+  });
+</script>
+</body>
+</html>

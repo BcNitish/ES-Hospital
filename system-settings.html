@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Settings · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <h1>System Settings</h1>
+          <div class="crumb">Administration / System Settings & Firebase</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-identity">
+          <div class="avatar" id="sbAvatar">--</div>
+          <div class="who">
+            <b id="sbUserName">—</b>
+            <span id="sbUserRole">—</span>
+          </div>
+        </div>
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>System Settings & Firebase Backend</h2>
+          <p>Configure Cloud Firestore, Firebase Authentication, and hospital database connections.</p>
+        </div>
+        <div class="page-header-actions">
+          <button class="btn btn-outline btn-sm" id="pagePingBtn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            Test Connection
+          </button>
+        </div>
+      </div>
+
+      <!-- Admin View -->
+      <div data-role-only="admin">
+        <!-- Status Strip -->
+        <section class="stat-grid" style="margin-bottom:1.5rem;">
+          <div class="stat-card">
+            <div class="row-top">
+              <div class="icon-box mint" id="pageFbStatusIcon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </div>
+            </div>
+            <div class="value" id="pageFbStatusValue">Connecting…</div>
+            <div class="label" id="pageFbStatusLabel">Cloud Firestore Status</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="row-top">
+              <div class="icon-box blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </div>
+            </div>
+            <div class="value" id="pageFbLatencyValue">-- ms</div>
+            <div class="label">Average Roundtrip Latency</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="row-top">
+              <div class="icon-box amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>
+              </div>
+            </div>
+            <div class="value" id="pageFbProjectIdValue">—</div>
+            <div class="label">Active Firebase Project ID</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="row-top">
+              <div class="icon-box coral">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              </div>
+            </div>
+            <div class="value">5 Collections</div>
+            <div class="label">Staff, Patients, Appts, Depts, Logs</div>
+          </div>
+        </section>
+
+        <!-- 2 Column Layout: Credentials & Seeder -->
+        <div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:1.5rem; margin-bottom:1.5rem;">
+          <!-- Credentials Card -->
+          <div class="placeholder-panel" style="text-align:left; padding:1.6rem 1.8rem; border-style:solid;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:1.2rem;">
+              <div>
+                <h3 style="font-size:1.05rem; margin-bottom:.2rem;">Firebase Web Project Configuration</h3>
+                <p style="font-size:.82rem; color:var(--text-muted); margin:0;">Enter your project credentials from Firebase Console &gt; Project Settings &gt; Web Apps.</p>
+              </div>
+            </div>
+
+            <form id="firebaseSettingsForm">
+              <div class="form-grid-2" style="margin-bottom:.9rem;">
+                <div class="field">
+                  <label for="setProjectId" style="font-size:.78rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:.3rem;">Project ID *</label>
+                  <input type="text" id="setProjectId" required style="width:100%; padding:.6rem .8rem; font-size:.82rem; font-family:var(--font-mono); background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);" placeholder="my-hospital-project">
+                </div>
+                <div class="field">
+                  <label for="setApiKey" style="font-size:.78rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:.3rem;">Web API Key *</label>
+                  <input type="text" id="setApiKey" required style="width:100%; padding:.6rem .8rem; font-size:.82rem; font-family:var(--font-mono); background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);" placeholder="AIzaSy...">
+                </div>
+              </div>
+
+              <div class="form-grid-2" style="margin-bottom:.9rem;">
+                <div class="field">
+                  <label for="setAuthDomain" style="font-size:.78rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:.3rem;">Auth Domain</label>
+                  <input type="text" id="setAuthDomain" style="width:100%; padding:.6rem .8rem; font-size:.82rem; font-family:var(--font-mono); background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);" placeholder="project.firebaseapp.com">
+                </div>
+                <div class="field">
+                  <label for="setStorageBucket" style="font-size:.78rem; font-weight:600; color:var(--text-muted); display:block; margin-bottom:.3rem;">Storage Bucket</label>
+                  <input type="text" id="setStorageBucket" style="width:100%; padding:.6rem .8rem; font-size:.82rem; font-family:var(--font-mono); background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);" placeholder="project.appspot.com">
+                </div>
+              </div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-top:1.2rem; padding-top:1rem; border-top:1px solid var(--border);">
+                <button type="button" class="btn btn-outline btn-sm" id="setResetBtn">Reset to Demo</button>
+                <div style="display:flex; gap:.6rem;">
+                  <button type="button" class="btn btn-outline btn-sm" id="setTestBtn">Ping Test</button>
+                  <button type="submit" class="btn btn-primary btn-sm" id="setSaveBtn">Save & Connect</button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <!-- Seeder & Operations Card -->
+          <div class="placeholder-panel" style="text-align:left; padding:1.6rem 1.8rem; border-style:solid; display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <div class="icon-box mint" style="width:44px; height:44px; margin-bottom:.8rem;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              </div>
+              <h3 style="font-size:1.05rem; margin-bottom:.3rem;">One-Click Database Seeder</h3>
+              <p style="font-size:.82rem; color:var(--text-muted); margin-bottom:1rem;">Quickly populate your Firestore instance with default staff logins, realistic patients, today's appointments, and departments.</p>
+
+              <div id="pageSeedStatusBox" style="background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); padding:.8rem; margin-bottom:1rem; display:none;">
+                <div class="fb-progress-bar"><div class="fb-progress-fill" id="pageSeedFill"></div></div>
+                <div style="font-size:.76rem; color:var(--color-blue-500); font-family:var(--font-mono);" id="pageSeedText">Ready</div>
+              </div>
+            </div>
+
+            <div>
+              <button class="btn btn-primary btn-block" id="pageDoSeedBtn" style="justify-content:center;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Seed Firestore Database
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Firestore Security Rules Card -->
+        <div class="placeholder-panel" style="text-align:left; padding:1.6rem 1.8rem; border-style:solid; margin-bottom:1.5rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:.8rem;">
+            <div>
+              <h3 style="font-size:1.05rem; margin-bottom:.2rem;">Cloud Firestore Security Rules</h3>
+              <p style="font-size:.82rem; color:var(--text-muted); margin:0;">Paste these security rules in Firebase Console &gt; Firestore Database &gt; Rules tab.</p>
+            </div>
+            <button class="btn btn-outline btn-sm" id="pageCopyRulesBtn">Copy Rules</button>
+          </div>
+          <div class="fb-code-box" id="pageRulesCode">Loading secure rules from firestore.rules…</div>
+        </div>
+
+        <!-- Step-by-Step Setup Guide -->
+        <div class="placeholder-panel" style="text-align:left; padding:1.6rem 1.8rem; border-style:solid;">
+          <h3 style="font-size:1.05rem; margin-bottom:.2rem;">Firebase Cloud Backend Setup Guide</h3>
+          <p style="font-size:.82rem; color:var(--text-muted); margin-bottom:1rem;">Follow these 4 simple steps to connect your own free Firebase backend:</p>
+
+          <div class="fb-guide-steps">
+            <div class="fb-step-item">
+              <div class="fb-step-num">1</div>
+              <div>
+                <b>Create a Firebase Project</b>
+                <p style="color:var(--text-muted); margin:.2rem 0 0;">Visit <a href="https://console.firebase.google.com" target="_blank" style="color:var(--color-blue-500); text-decoration:underline;">console.firebase.google.com</a>, click "Add project", name it (e.g. <code>es-hospital</code>), and complete creation.</p>
+              </div>
+            </div>
+            <div class="fb-step-item">
+              <div class="fb-step-num">2</div>
+              <div>
+                <b>Create Cloud Firestore Database</b>
+                <p style="color:var(--text-muted); margin:.2rem 0 0;">In the Firebase Console sidebar, select <b>Build &gt; Firestore Database</b>, click <b>Create database</b>, select a region, then publish the secure rules shown above.</p>
+              </div>
+            </div>
+            <div class="fb-step-item">
+              <div class="fb-step-num">3</div>
+              <div>
+                <b>Register Web App &amp; Copy Keys</b>
+                <p style="color:var(--text-muted); margin:.2rem 0 0;">Click the Web icon (<code>&lt;/&gt;</code>) on Project Overview. Configure the public web settings in the form above and set the server-only service account and administrator allowlist as described in FIREBASE_SETUP.md.</p>
+              </div>
+            </div>
+            <div class="fb-step-item">
+              <div class="fb-step-num">4</div>
+              <div>
+                <b>Optionally seed sample clinical data</b>
+                <p style="color:var(--text-muted); margin:.2rem 0 0;">An approved administrator can load sample patient, appointment, department, and clinical records. This does not create staff accounts.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Restricted View for Non-Admins -->
+      <div class="placeholder-panel restricted role-panel" data-role-only="doctor,receptionist,labtech">
+        <div class="icon-box coral" style="width:52px;height:52px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+        <div>
+          <span class="role-tag" style="color:var(--color-coral-500); background:var(--color-coral-100);">Restricted</span>
+          <h3>Admin Privileges Required</h3>
+          <p>System settings and Firebase backend configuration are limited to Administrator accounts.</p>
+          <a href="dashboard.html" class="btn btn-outline btn-sm">Back to Dashboard</a>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const pageUser = getCurrentUser();
+  if (pageUser && !['admin'].includes(pageUser.role)) {
+    location.replace('dashboard.html');
+  }
+
+  // Populate config fields
+  function loadFormConfig() {
+    if (window.ESH_FIREBASE_CONFIG) {
+      const cfg = window.ESH_FIREBASE_CONFIG.get();
+      document.getElementById('setProjectId').value = cfg.projectId || '';
+      document.getElementById('setApiKey').value = cfg.apiKey || '';
+      document.getElementById('setAuthDomain').value = cfg.authDomain || '';
+      document.getElementById('setStorageBucket').value = cfg.storageBucket || '';
+      document.getElementById('pageFbProjectIdValue').textContent = cfg.projectId || 'es-hospital';
+    }
+  }
+
+  function updatePageFbStatus(state) {
+    const statusVal = document.getElementById('pageFbStatusValue');
+    const statusIcon = document.getElementById('pageFbStatusIcon');
+    const latencyVal = document.getElementById('pageFbLatencyValue');
+    if (!statusVal || !statusIcon || !latencyVal) return;
+
+    statusIcon.classList.remove('mint', 'amber', 'coral');
+
+    if (state.connected) {
+      statusIcon.classList.add('mint');
+      statusVal.textContent = 'Live Firestore';
+      latencyVal.textContent = (state.latencyMs ? state.latencyMs + ' ms' : '<20 ms');
+    } else if (state.isReal && state.errorMessage) {
+      statusIcon.classList.add('coral');
+      statusVal.textContent = 'Connection Error';
+      latencyVal.textContent = 'Offline';
+    } else {
+      statusIcon.classList.add('amber');
+      statusVal.textContent = 'Demo Mode (Local)';
+      latencyVal.textContent = '0 ms (Local)';
+    }
+  }
+
+  window.addEventListener('esh-firebase-state-changed', (e) => updatePageFbStatus(e.detail));
+  if (window.ESH_Firebase && window.ESH_Firebase.state) {
+    updatePageFbStatus(window.ESH_Firebase.state);
+  }
+
+  // Ping test
+  async function runPing() {
+    const btn = document.getElementById('pagePingBtn');
+    btn.disabled = true;
+    try {
+      if (!window.ESH_Firebase) throw new Error('Firebase Service not ready');
+      const res = await window.ESH_Firebase.testConnection();
+      showToast(`Firestore Ping Successful: ${res.latencyMs}ms latency`, 'success');
+    } catch (e) {
+      showToast('Ping failed: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  document.getElementById('pagePingBtn')?.addEventListener('click', runPing);
+  document.getElementById('setTestBtn')?.addEventListener('click', runPing);
+
+  // Form submit
+  document.getElementById('firebaseSettingsForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const pid = document.getElementById('setProjectId').value.trim();
+    const key = document.getElementById('setApiKey').value.trim();
+    const domain = document.getElementById('setAuthDomain').value.trim();
+    const storage = document.getElementById('setStorageBucket').value.trim();
+
+    if (!pid || !key) {
+      showToast('Project ID and Web API Key are required.', 'error');
+      return;
+    }
+
+    const cfg = {
+      projectId: pid,
+      apiKey: key,
+      authDomain: domain || `${pid}.firebaseapp.com`,
+      storageBucket: storage || `${pid}.appspot.com`,
+      messagingSenderId: "109876543210",
+      appId: "1:109876543210:web:eshospital"
+    };
+
+    try {
+      window.ESH_FIREBASE_CONFIG.save(cfg);
+      showToast('Firebase configuration saved! Reconnecting…', 'success');
+      setTimeout(() => location.reload(), 800);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  // Reset button
+  document.getElementById('setResetBtn')?.addEventListener('click', () => {
+    if (confirm('Reset to default demo configuration?')) {
+      window.ESH_FIREBASE_CONFIG.reset();
+      showToast('Restored demo configuration.', 'info');
+      setTimeout(() => location.reload(), 600);
+    }
+  });
+
+  // Copy rules
+  const copyRulesBtn = document.getElementById('pageCopyRulesBtn');
+  if (copyRulesBtn) {
+    copyRulesBtn.disabled = true;
+    fetch('/firestore.rules', { cache: 'no-store' })
+      .then((response) => {
+        if (!response.ok) throw new Error('Could not load firestore.rules from the server.');
+        return response.text();
+      })
+      .then((rules) => {
+        document.getElementById('pageRulesCode').textContent = rules;
+        copyRulesBtn.disabled = false;
+      })
+      .catch((error) => {
+        document.getElementById('pageRulesCode').textContent = error.message;
+      });
+  }
+  copyRulesBtn?.addEventListener('click', () => {
+    const text = document.getElementById('pageRulesCode').innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      showToast('Firestore security rules copied to clipboard!', 'success');
+    }).catch((error) => {
+      showToast('Could not copy Firestore rules: ' + error.message, 'error');
+    });
+  });
+
+  // Seed database
+  document.getElementById('pageDoSeedBtn')?.addEventListener('click', async () => {
+    if (!confirm('This will seed sample clinical records and departments into Firestore. Continue?')) {
+      return;
+    }
+    const seedBtn = document.getElementById('pageDoSeedBtn');
+    const box = document.getElementById('pageSeedStatusBox');
+    const fill = document.getElementById('pageSeedFill');
+    const txt = document.getElementById('pageSeedText');
+
+    seedBtn.disabled = true;
+    box.style.display = 'block';
+
+    try {
+      if (!window.ESH_Firebase) throw new Error('Firebase Service not loaded');
+      await window.ESH_Firebase.seedDatabase((step, total, msg) => {
+        fill.style.width = `${Math.round((step / total) * 100)}%`;
+        txt.textContent = msg;
+      });
+      showToast('Firestore seeded successfully with all collections!', 'success');
+    } catch (err) {
+      txt.textContent = 'Seeding error: ' + err.message;
+      showToast('Seed failed: ' + err.message, 'error');
+    } finally {
+      seedBtn.disabled = false;
+    }
+  });
+
+  loadFormConfig();
+</script>
+</body>
+</html>

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Check-In · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+<style>
+  .queue-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 1rem 1.25rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    box-shadow: var(--shadow-sm);
+    transition: all 0.15s ease;
+  }
+  .queue-card:hover {
+    border-color: var(--color-blue-500);
+    transform: translateY(-1px);
+  }
+  .token-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(94, 140, 184, 0.15);
+    color: var(--color-blue-500);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    font-family: var(--font-mono);
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <h1>Check-In</h1>
+          <div class="crumb">Front Desk / Patient Arrival & Queue Management</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-identity">
+          <div class="avatar" id="sbAvatar">--</div>
+          <div class="who">
+            <b id="sbUserName">—</b>
+            <span id="sbUserRole">—</span>
+          </div>
+        </div>
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>Patient Arrival & Waiting Room Queue</h2>
+          <p>Confirm arrival, update check-in timestamps, and dispatch patients to consultation suites.</p>
+        </div>
+        <div class="page-header-actions" style="display:flex; align-items:center; gap:0.75rem;">
+          <div class="live-date-pill" id="liveDatePill" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.45rem 0.85rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:0.8rem; color:var(--text); box-shadow:var(--shadow-sm);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span id="checkinLiveDate" style="font-weight:600;">Saturday, Oct 3, 2026</span>
+          </div>
+          <a href="appointments.html" class="btn btn-outline btn-sm">Full Schedule</a>
+          <button class="btn btn-outline btn-sm" id="btnRefreshQueue">Sync Queue</button>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <section class="stat-grid" style="margin-bottom:1.5rem;">
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div></div>
+          <div class="value" id="statScheduled">--</div>
+          <div class="label">Scheduled Today</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div></div>
+          <div class="value" id="statCheckedIn">--</div>
+          <div class="label">Checked In / Waiting</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div></div>
+          <div class="value" id="statInRoom">--</div>
+          <div class="label">In Consultation</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box coral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div></div>
+          <div class="value" id="statCompleted">--</div>
+          <div class="label">Completed Visits</div>
+        </div>
+      </section>
+
+      <!-- Search Toolbar -->
+      <div class="table-toolbar">
+        <div class="filter-row">
+          <input type="search" id="queueSearch" placeholder="Find patient arriving by name or MRN…" style="max-width:400px;">
+        </div>
+      </div>
+
+      <!-- Queue List -->
+      <div id="queueList">
+        <div style="text-align:center; padding:2rem; color:var(--text-muted);">Loading patient arrival queue…</div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const pageUser = getCurrentUser() || {};
+  if (pageUser.name) {
+    document.getElementById('sbUserName').textContent = pageUser.name;
+    document.getElementById('sbUserRole').textContent = pageUser.roleLabel || 'Front Desk';
+    document.getElementById('sbAvatar').textContent = pageUser.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+  }
+
+  function updateDate() {
+    const now = new Date();
+    const str = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+    const el = document.getElementById('checkinLiveDate');
+    if (el) el.textContent = str;
+  }
+  updateDate();
+
+  let queueItems = [];
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
+  async function loadQueue() {
+    const container = document.getElementById('queueList');
+    try {
+      if (window.ESH_Firebase?.Appointments) {
+        queueItems = await window.ESH_Firebase.Appointments.getAll();
+      }
+    } catch (e) {
+      console.warn('Error loading queue:', e);
+      if (typeof showToast === 'function') showToast('Could not load queue from Firestore: ' + e.message, 'error');
+      if (container) container.innerHTML = `<div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:2rem; text-align:center; color:var(--text-muted);">Error loading arrival queue: ${escapeHtml(e.message)}</div>`;
+      return;
+    }
+    renderStats();
+    renderQueue();
+  }
+
+  function renderStats() {
+    const sched = queueItems.filter(q => q.status === 'Scheduled').length;
+    const chk = queueItems.filter(q => q.status === 'Checked-In').length;
+    const inrm = queueItems.filter(q => q.status === 'In Consultation').length;
+    const comp = queueItems.filter(q => q.status === 'Completed').length;
+
+    document.getElementById('statScheduled').textContent = sched;
+    document.getElementById('statCheckedIn').textContent = chk;
+    document.getElementById('statInRoom').textContent = inrm;
+    document.getElementById('statCompleted').textContent = comp;
+  }
+
+  function renderQueue() {
+    const container = document.getElementById('queueList');
+    const search = (document.getElementById('queueSearch').value || '').toLowerCase().trim();
+
+    let list = queueItems.slice();
+    if (search) {
+      list = list.filter(q =>
+        (q.patientName && q.patientName.toLowerCase().includes(search)) ||
+        (q.mrn && q.mrn.toLowerCase().includes(search)) ||
+        (q.doctorName && q.doctorName.toLowerCase().includes(search))
+      );
+    }
+
+    if (!list.length) {
+      container.innerHTML = '<div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:2rem; text-align:center; color:var(--text-muted);">No patients found in today\'s queue.</div>';
+      return;
+    }
+
+    container.innerHTML = list.map((item, idx) => `
+      <div class="queue-card">
+        <div style="display:flex; align-items:center; gap:1rem;">
+          <div class="token-badge">#${idx + 1}</div>
+          <div>
+            <div style="display:flex; align-items:center; gap:0.6rem;">
+              <b style="font-size:1.05rem; color:var(--text);">${escapeHtml(item.patientName)}</b>
+              <span style="font-family:var(--font-mono); font-size:0.75rem; color:var(--text-muted);">${escapeHtml(item.mrn)}</span>
+              <span class="badge" style="font-size:0.7rem; font-weight:600; padding:0.15rem 0.5rem; border-radius:99px; background:${getStatusBg(item.status)}; color:${getStatusColor(item.status)};">${escapeHtml(item.status)}</span>
+            </div>
+            <div style="font-size:0.8rem; color:var(--text-muted); margin-top:0.25rem;">
+              🕒 Appt Time: <b style="color:var(--text);">${escapeHtml(item.time)}</b> · Doctor: <b>${escapeHtml(item.doctorName)}</b> (${escapeHtml(item.dept || 'Clinic')}) · Type: ${escapeHtml(item.type || 'Visit')}
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+          ${item.status === 'Scheduled' ? `
+            <button class="btn btn-primary btn-sm" onclick="updatePatientStatus('${escapeHtml(item.id)}', 'Checked-In')">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+              Check-In Patient
+            </button>
+          ` : ''}
+
+          ${item.status === 'Checked-In' ? `
+            <button class="btn btn-outline btn-sm" style="color:var(--color-blue-500); border-color:var(--color-blue-500);" onclick="updatePatientStatus('${escapeHtml(item.id)}', 'In Consultation')">
+              Call to Room
+            </button>
+          ` : ''}
+
+          ${item.status === 'In Consultation' ? `
+            <button class="btn btn-outline btn-sm" style="color:var(--color-mint-500); border-color:var(--color-mint-500);" onclick="updatePatientStatus('${escapeHtml(item.id)}', 'Completed')">
+              Complete Visit
+            </button>
+          ` : ''}
+
+          ${item.status === 'Completed' ? `
+            <span style="font-size:0.8rem; color:var(--color-mint-500); font-weight:600;">✓ Completed</span>
+          ` : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function getStatusBg(status) {
+    if (status === 'Checked-In') return 'rgba(111, 175, 142, 0.16)';
+    if (status === 'In Consultation') return 'rgba(212, 167, 74, 0.16)';
+    if (status === 'Completed') return 'rgba(94, 140, 184, 0.16)';
+    return 'rgba(255, 255, 255, 0.08)';
+  }
+
+  function getStatusColor(status) {
+    if (status === 'Checked-In') return 'var(--color-mint-500)';
+    if (status === 'In Consultation') return 'var(--color-amber-500)';
+    if (status === 'Completed') return 'var(--color-blue-500)';
+    return 'var(--text-muted)';
+  }
+
+  window.updatePatientStatus = async function(id, newStatus) {
+    const item = queueItems.find(q => q.id === id);
+    if (!item) return;
+
+    const previousStatus = item.status;
+    item.status = newStatus;
+    try {
+      if (!window.ESH_Firebase?.Appointments?.updateStatus) {
+        throw new Error('Appointments service is unavailable.');
+      }
+      await window.ESH_Firebase.Appointments.updateStatus(id, newStatus);
+    } catch (e) {
+      item.status = previousStatus;
+      showToast('Could not update check-in status: ' + e.message, 'error');
+      return;
+    }
+
+    showToast(`${item.patientName} status updated to: ${newStatus}`, 'success');
+    renderStats();
+    renderQueue();
+  };
+
+  document.getElementById('queueSearch').addEventListener('input', renderQueue);
+  document.getElementById('btnRefreshQueue').addEventListener('click', () => {
+    loadQueue();
+    showToast('Arrival queue synchronized', 'success');
+  });
+
+  window.addEventListener('DOMContentLoaded', loadQueue);
+  if (document.readyState !== 'loading') loadQueue();
+</script>
+</body>
+</html>

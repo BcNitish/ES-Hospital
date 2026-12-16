@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Medical History · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+<style>
+  .patient-hero-card {
+    position: relative;
+    background: rgba(33, 37, 41, 0.65);
+    backdrop-filter: blur(24px) saturate(1.4);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    border: 1px solid rgba(206, 212, 218, 0.16);
+    border-radius: var(--radius-md);
+    padding: 1.35rem 1.6rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 8px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(248,249,250,.15);
+    overflow: hidden;
+  }
+  .patient-hero-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 10%; right: 10%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(248, 249, 250, 0.35), transparent);
+    pointer-events: none;
+  }
+  .timeline-container {
+    position: relative;
+    padding-left: 2rem;
+  }
+  .timeline-container::before {
+    content: '';
+    position: absolute;
+    left: 9px;
+    top: 10px;
+    bottom: 20px;
+    width: 2px;
+    background: rgba(206, 212, 218, 0.2);
+  }
+  .timeline-item {
+    position: relative;
+    margin-bottom: 1.8rem;
+  }
+  .timeline-marker {
+    position: absolute;
+    left: -2rem;
+    top: 4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(33, 37, 41, 0.9);
+    border: 2px solid var(--border);
+    color: var(--text-muted);
+    box-shadow: 0 2px 8px rgba(0,0,0,.4);
+  }
+  .timeline-marker.blue { border-color: var(--color-blue-500); color: var(--color-blue-500); }
+  .timeline-marker.mint { border-color: var(--color-mint-500); color: var(--color-mint-500); }
+  .timeline-marker.amber { border-color: var(--color-amber-500); color: var(--color-amber-500); }
+  .timeline-marker.coral { border-color: var(--color-coral-500); color: var(--color-coral-500); }
+
+  .timeline-card {
+    position: relative;
+    background: rgba(33, 37, 41, 0.65);
+    backdrop-filter: blur(24px) saturate(1.4);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    border: 1px solid rgba(206, 212, 218, 0.16);
+    border-radius: var(--radius-sm);
+    padding: 1.15rem 1.35rem;
+    box-shadow: 0 6px 24px rgba(0,0,0,.4), inset 0 1px 0 rgba(248,249,250,.1);
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    overflow: hidden;
+  }
+  .timeline-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 8%; right: 8%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(248, 249, 250, 0.3), transparent);
+    pointer-events: none;
+  }
+  .timeline-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(222, 226, 230, 0.45);
+    box-shadow: 0 10px 30px rgba(0,0,0,.55), 0 0 16px rgba(255, 255, 255, 0.05), inset 0 1px 0 rgba(248,249,250,.2);
+  }
+  .timeline-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+  .timeline-tag {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.15rem 0.5rem;
+    border-radius: 99px;
+    text-transform: uppercase;
+  }
+  .timeline-tag.encounter { background: rgba(94, 140, 184, 0.15); color: var(--color-blue-500); }
+  .timeline-tag.diagnosis { background: rgba(111, 175, 142, 0.15); color: var(--color-mint-500); }
+  .timeline-tag.medication { background: rgba(217, 107, 90, 0.15); color: var(--color-coral-500); }
+  .timeline-tag.lab { background: rgba(212, 167, 74, 0.15); color: var(--color-amber-500); }
+</style>
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <h1>Medical History</h1>
+          <div class="crumb">Clinical / Longitudinal Patient Chart Timeline</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-identity">
+          <div class="avatar" id="sbAvatar">--</div>
+          <div class="who">
+            <b id="sbUserName">—</b>
+            <span id="sbUserRole">—</span>
+          </div>
+        </div>
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>Patient Medical History & Longitudinal Timeline</h2>
+          <p>Chronological record of clinical visits, diagnoses, prescriptions, and laboratory reports.</p>
+        </div>
+        <div class="page-header-actions" style="display:flex; align-items:center; gap:0.75rem;">
+          <div class="live-date-pill" id="liveDatePill" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.45rem 0.85rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:0.8rem; color:var(--text); box-shadow:var(--shadow-sm);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span id="histLiveDate" style="font-weight:600;">Saturday, Oct 3, 2026</span>
+          </div>
+          <select id="patientSelector" style="padding:0.45rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface); color:var(--text); font-weight:600; font-size:0.85rem; cursor:pointer;">
+            <option value="">Switch Patient…</option>
+          </select>
+          <button class="btn btn-primary btn-sm" id="btnAddNoteBtn">+ Add Visit Note</button>
+        </div>
+      </div>
+
+      <!-- Patient Hero Profile -->
+      <section class="patient-hero-card" id="patientHero">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem; margin-bottom:1rem;">
+          <div style="display:flex; align-items:center; gap:1rem;">
+            <div class="avatar" id="heroAvatar" style="width:52px; height:52px; font-size:1.25rem;">EV</div>
+            <div>
+              <div style="display:flex; align-items:center; gap:0.6rem;">
+                <h3 style="font-size:1.3rem; margin:0;" id="heroName">Eleanor Vance</h3>
+                <span class="badge" id="heroStatus" style="background:rgba(111, 175, 142, 0.16); color:var(--color-mint-500); font-weight:600;">Active</span>
+              </div>
+              <div style="font-size:0.82rem; color:var(--text-muted); margin-top:0.2rem;">
+                MRN: <b id="heroMrn" style="font-family:var(--font-mono); color:var(--text);">MRN-10492</b> ·
+                <span id="heroAgeGender">46 yrs · Female</span> ·
+                Blood Group: <b id="heroBlood" style="color:var(--color-coral-500);">A+</b>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex; gap:0.6rem; align-items:center;">
+            <div style="text-align:right;">
+              <div style="font-size:0.75rem; color:var(--text-muted);">Attending Physician</div>
+              <div style="font-weight:600; font-size:0.9rem;" id="heroDoctor">Dr. Aisha Rao</div>
+              <div style="font-size:0.78rem; color:var(--color-blue-500);" id="heroDept">Cardiology</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:0.75rem; background:rgba(33,37,41,0.65); padding:0.85rem 1rem; border-radius:var(--radius-sm); font-size:0.82rem; border:1px solid rgba(206,212,218,0.18);">
+          <div><span style="color:var(--text-muted);">Primary Condition:</span> <b id="heroCondition">Hypertension Stage II</b></div>
+          <div><span style="color:var(--text-muted);">Contact:</span> <span id="heroPhone">+91 98452 34890</span></div>
+          <div><span style="color:var(--text-muted);">Emergency:</span> <span id="heroEmergency">Rajesh Vance (Spouse) - +91 98452 34891</span></div>
+          <div><span style="color:var(--text-muted);">Admitted:</span> <span id="heroAdmitDate">2026-03-28</span></div>
+        </div>
+      </section>
+
+      <!-- Timeline Filter Toolbar -->
+      <div class="table-toolbar" style="margin-bottom:1.5rem;">
+        <div class="filter-row" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button class="btn btn-sm btn-primary filter-type-btn" data-type="all">All Timeline Events</button>
+          <button class="btn btn-sm btn-outline filter-type-btn" data-type="encounter">Consultations</button>
+          <button class="btn btn-sm btn-outline filter-type-btn" data-type="diagnosis">Diagnoses</button>
+          <button class="btn btn-sm btn-outline filter-type-btn" data-type="medication">Prescriptions</button>
+          <button class="btn btn-sm btn-outline filter-type-btn" data-type="lab">Lab Investigations</button>
+        </div>
+      </div>
+
+      <!-- Chronological Feed -->
+      <div class="timeline-container" id="timelineFeed">
+        <!-- Rendered by JS -->
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ===================== Modal: Add Encounter Note ===================== -->
+<div class="modal-overlay" id="modalAddNote">
+  <div class="modal-card" style="max-width:560px;">
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:0.6rem;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <h3>Add Clinical Encounter Note</h3>
+      </div>
+      <button class="btn-icon" onclick="closeModal('modalAddNote')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="formAddNote">
+      <div class="modal-body">
+        <div class="field" style="margin-bottom:1rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Encounter Title *</label>
+          <input type="text" id="noteTitle" required placeholder="e.g. Inpatient Ward Round & BP Titration" style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+        </div>
+        <div class="form-grid-2" style="display:grid; grid-template-columns:1fr 1fr; gap:0.8rem; margin-bottom:1rem;">
+          <div class="field">
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Encounter Type *</label>
+            <select id="noteType" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+              <option value="Outpatient Consultation">Outpatient Consultation</option>
+              <option value="Inpatient Ward Round">Inpatient Ward Round</option>
+              <option value="Follow-up Review">Follow-up Review</option>
+              <option value="Specialist Referral">Specialist Referral</option>
+            </select>
+          </div>
+          <div class="field">
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Encounter Date *</label>
+            <input type="date" id="noteDate" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:1rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Clinical Progress Note & Assessment *</label>
+          <textarea id="noteContent" required rows="3" placeholder="Enter clinical assessment, vitals, response to therapy, and forward management plan…" style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text); resize:vertical;"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalAddNote')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save to Patient History</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const pageUser = getCurrentUser() || {};
+  if (pageUser.name) {
+    document.getElementById('sbUserName').textContent = pageUser.name;
+    document.getElementById('sbUserRole').textContent = pageUser.roleLabel || 'Senior Physician';
+    document.getElementById('sbAvatar').textContent = pageUser.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+  }
+
+  function updateDate() {
+    const now = new Date();
+    const str = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+    const el = document.getElementById('histLiveDate');
+    if (el) el.textContent = str;
+  }
+  updateDate();
+
+  let allPatients = [];
+  let currentPatient = null;
+  let allEvents = [];
+  let activeFilter = 'all';
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
+  async function loadData() {
+    try {
+      if (window.ESH_Firebase) {
+        allPatients = await window.ESH_Firebase.Patients.getAll();
+      }
+    } catch (e) {
+      console.warn('Error loading patients:', e);
+      if (typeof showToast === 'function') showToast('Could not load patients: ' + e.message, 'error');
+    }
+
+    populatePatientSelector();
+    if (allPatients.length > 0) {
+      selectPatient(allPatients[0].mrn);
+    }
+  }
+
+  function populatePatientSelector() {
+    const sel = document.getElementById('patientSelector');
+    sel.innerHTML = allPatients.map(p => `<option value="${escapeHtml(p.mrn)}">${escapeHtml(p.name)} (${escapeHtml(p.mrn)})</option>`).join('');
+  }
+
+  async function selectPatient(mrn) {
+    currentPatient = allPatients.find(p => p.mrn === mrn) || allPatients[0];
+    if (!currentPatient) return;
+
+    // Update Hero Card
+    document.getElementById('heroName').textContent = currentPatient.name;
+    document.getElementById('heroMrn').textContent = currentPatient.mrn;
+    document.getElementById('heroStatus').textContent = currentPatient.status || 'Active';
+    document.getElementById('heroAgeGender').textContent = `${currentPatient.age || 40} yrs · ${currentPatient.gender || 'Not specified'}`;
+    document.getElementById('heroBlood').textContent = currentPatient.bloodGroup || 'O+';
+    document.getElementById('heroDoctor').textContent = currentPatient.doctor || 'Dr. Aisha Rao';
+    document.getElementById('heroDept').textContent = currentPatient.department || 'Cardiology';
+    document.getElementById('heroCondition').textContent = currentPatient.condition || 'General Observation';
+    document.getElementById('heroPhone').textContent = currentPatient.phone || '--';
+    document.getElementById('heroEmergency').textContent = currentPatient.emergencyContact || '--';
+    document.getElementById('heroAdmitDate').textContent = currentPatient.admissionDate || '2026-03-28';
+    document.getElementById('heroAvatar').textContent = currentPatient.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+
+    await buildTimeline(currentPatient);
+  }
+
+  async function buildTimeline(patient) {
+    let rxList = [];
+    let diagList = [];
+    let labList = [];
+    let storedNotes = [];
+
+    try {
+      if (window.ESH_Firebase) {
+        const [rx, dg, lb, notes] = await Promise.all([
+          window.ESH_Firebase.Prescriptions.getAll(),
+          window.ESH_Firebase.Diagnoses.getAll(),
+          window.ESH_Firebase.LabRequests.getAll(),
+          window.ESH_Firebase.EncounterNotes.getByPatient(patient.mrn)
+        ]);
+        rxList = rx.filter(r => r.mrn === patient.mrn);
+        diagList = dg.filter(d => d.mrn === patient.mrn);
+        labList = lb.filter(l => l.mrn === patient.mrn);
+        storedNotes = notes || [];
+      }
+    } catch (e) {
+      console.warn('Error fetching timeline data:', e);
+      showToast('Could not sync full timeline from Firestore: ' + e.message, 'error');
+    }
+
+    // Combine into unified events
+    allEvents = [];
+
+    // Online encounter notes from Cloud Firestore
+    storedNotes.forEach(n => {
+      allEvents.push({
+        type: 'encounter',
+        markerColor: 'blue',
+        title: n.title,
+        sub: `${n.type} · Attending: ${n.doctor}`,
+        date: n.date,
+        content: n.content
+      });
+    });
+
+    // Initial Consultation Event
+    allEvents.push({
+      type: 'encounter',
+      markerColor: 'blue',
+      title: 'Initial Clinical Admission & Patient Intake',
+      sub: `Department of ${patient.department || 'Medicine'} · Admitting: ${patient.doctor}`,
+      date: patient.admissionDate || '2026-03-28',
+      content: `Patient admitted presenting with symptoms of ${patient.condition}. Primary history taken, emergency contact established, and full vitals charted.`
+    });
+
+    diagList.forEach(d => {
+      allEvents.push({
+        type: 'diagnosis',
+        markerColor: 'mint',
+        title: `Clinical Diagnosis: ${d.condition}`,
+        sub: `ICD-10 Code: ${d.icdCode || 'ICD'} · Severity: ${d.severity} · Diagnosed by: ${d.doctor}`,
+        date: d.date,
+        content: d.notes
+      });
+    });
+
+    rxList.forEach(r => {
+      allEvents.push({
+        type: 'medication',
+        markerColor: 'coral',
+        title: `Prescription Issued: ${r.medication}`,
+        sub: `${r.frequency} · Duration: ${r.duration} · Status: ${r.status}`,
+        date: r.date,
+        content: r.notes || `Prescribed by ${r.doctor}`
+      });
+    });
+
+    labList.forEach(l => {
+      allEvents.push({
+        type: 'lab',
+        markerColor: 'amber',
+        title: `Diagnostic Investigation: ${l.testName}`,
+        sub: `Priority: ${l.urgency} · Specimen: ${l.specimen || 'Blood'} · Status: ${l.status}`,
+        date: l.date,
+        content: l.notes || `Ordered by ${l.doctor}`
+      });
+    });
+
+    // Sort by date descending
+    allEvents.sort((a, b) => new Date(b.date) - new Date(a.date));
+    renderTimelineFeed();
+  }
+
+  function renderTimelineFeed() {
+    const feed = document.getElementById('timelineFeed');
+    let filtered = allEvents;
+    if (activeFilter !== 'all') {
+      filtered = allEvents.filter(e => e.type === activeFilter);
+    }
+
+    if (!filtered.length) {
+      feed.innerHTML = '<div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:2rem; text-align:center; color:var(--text-muted);">No timeline events found in this category for this patient.</div>';
+      return;
+    }
+
+    feed.innerHTML = filtered.map(ev => `
+      <div class="timeline-item">
+        <div class="timeline-marker ${escapeHtml(ev.markerColor)}">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>
+        </div>
+        <div class="timeline-card">
+          <div class="timeline-meta">
+            <span class="timeline-tag ${escapeHtml(ev.type)}">${escapeHtml(ev.type)}</span>
+            <span style="font-family:var(--font-mono); font-weight:600;">${escapeHtml(ev.date)}</span>
+          </div>
+          <h4 style="font-size:1rem; margin:0 0 0.3rem; color:var(--text);">${escapeHtml(ev.title)}</h4>
+          <div style="font-size:0.8rem; color:var(--color-blue-500); margin-bottom:0.6rem; font-weight:500;">${escapeHtml(ev.sub)}</div>
+          <div style="font-size:0.85rem; color:var(--text); line-height:1.5;">${escapeHtml(ev.content)}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // Filter Buttons
+  document.querySelectorAll('.filter-type-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-type-btn').forEach(b => {
+        b.classList.remove('btn-primary');
+        b.classList.add('btn-outline');
+      });
+      btn.classList.remove('btn-outline');
+      btn.classList.add('btn-primary');
+      activeFilter = btn.dataset.type;
+      renderTimelineFeed();
+    });
+  });
+
+  // Switch Patient
+  document.getElementById('patientSelector').addEventListener('change', (e) => {
+    selectPatient(e.target.value);
+  });
+
+  // Add Note Modal
+  document.getElementById('btnAddNoteBtn').addEventListener('click', () => {
+    document.getElementById('noteDate').value = new Date().toISOString().split('T')[0];
+    openModal('modalAddNote');
+  });
+
+  document.getElementById('formAddNote').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!currentPatient) return;
+
+    const title = document.getElementById('noteTitle').value.trim();
+    const type = document.getElementById('noteType').value;
+    const date = document.getElementById('noteDate').value;
+    const content = document.getElementById('noteContent').value.trim();
+
+    const u = getCurrentUser() || {};
+    const doctorName = u.name || 'Dr. Aisha Rao';
+    const submitBtn = e.currentTarget.querySelector('[type="submit"]');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Saving…';
+    }
+
+    try {
+      await window.ESH_Firebase.EncounterNotes.create({
+        mrn: currentPatient.mrn,
+        title,
+        type,
+        date,
+        content,
+        doctor: doctorName
+      });
+      showToast('Clinical encounter note saved to Cloud Firestore!', 'success');
+      closeModal('modalAddNote');
+      document.getElementById('formAddNote').reset();
+      await buildTimeline(currentPatient);
+    } catch (err) {
+      showToast('Could not save encounter note: ' + err.message, 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Save to Patient History';
+      }
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', loadData);
+  if (document.readyState !== 'loading') loadData();
+</script>
+</body>
+</html>

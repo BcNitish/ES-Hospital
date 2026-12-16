@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab Requests · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+<style>
+  .urgency-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .urgency-badge.Routine { background: rgba(94, 140, 184, 0.16); color: var(--color-blue-500); }
+  .urgency-badge.Urgent { background: rgba(212, 167, 74, 0.16); color: var(--color-amber-500); }
+  .urgency-badge.STAT { background: rgba(230, 57, 70, 0.2); color: #ff6b6b; font-weight: 700; }
+
+  .lab-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .lab-status-badge.Ordered { background: rgba(150, 150, 150, 0.16); color: var(--text-muted); }
+  .lab-status-badge.Sample\ Collected, .lab-status-badge.Collected { background: rgba(212, 167, 74, 0.16); color: var(--color-amber-500); }
+  .lab-status-badge.In\ Analysis { background: rgba(94, 140, 184, 0.16); color: var(--color-blue-500); }
+  .lab-status-badge.Completed { background: rgba(111, 175, 142, 0.16); color: var(--color-mint-500); }
+</style>
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="avatar" id="sbAvatar">--</div>
+        <div class="topbar-user-block">
+          <div class="topbar-doctor-header">
+            <h1 class="topbar-doctor-name" id="sbUserName">—</h1>
+            <span class="topbar-doctor-role" id="sbUserRole">—</span>
+          </div>
+          <div class="crumb topbar-page-crumb">
+            <span class="topbar-page-tag">Lab Requests</span>
+            <span class="crumb-separator">·</span>
+            <span class="crumb-sub">Pathology & Diagnostics / Lab Orders</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>Lab Test Orders & Diagnostic Tracking</h2>
+          <p>Order pathology and imaging investigations, monitor sample processing, and retrieve results.</p>
+        </div>
+        <div class="page-header-actions" style="display:flex; align-items:center; gap:0.75rem;">
+          <div class="live-date-pill" id="liveDatePill" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.45rem 0.85rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:0.8rem; color:var(--text); box-shadow:var(--shadow-sm);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span id="labLiveDate" style="font-weight:600;">Saturday, Oct 3, 2026</span>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnOpenOrderLab">+ Order Lab Test</button>
+          <button class="btn btn-outline btn-sm" id="btnRefreshLab">Sync</button>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <section class="stat-grid" style="margin-bottom:1.5rem;">
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6l-6 10a1 1 0 0 0 1 1.5h14a1 1 0 0 0 1-1.5L14 9V3"/></svg></div></div>
+          <div class="value" id="statTotalLab">--</div>
+          <div class="label">Total Test Orders</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box coral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div></div>
+          <div class="value" id="statStatLab">--</div>
+          <div class="label">STAT & Urgent Tests</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div></div>
+          <div class="value" id="statPendingLab">--</div>
+          <div class="label">In Analysis / Processing</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div></div>
+          <div class="value" id="statCompletedLab">--</div>
+          <div class="label">Completed & Verified</div>
+        </div>
+      </section>
+
+      <!-- Filter Row -->
+      <div class="table-toolbar">
+        <div class="filter-row">
+          <select id="labFilterUrgency">
+            <option value="">All Priorities</option>
+            <option value="STAT">STAT Priority</option>
+            <option value="Urgent">Urgent</option>
+            <option value="Routine">Routine</option>
+          </select>
+          <select id="labFilterStatus">
+            <option value="">All Statuses</option>
+            <option value="Ordered">Ordered</option>
+            <option value="Sample Collected">Sample Collected</option>
+            <option value="In Analysis">In Analysis</option>
+            <option value="Completed">Completed</option>
+          </select>
+          <input type="search" id="labFilterSearch" placeholder="Search test name, patient, MRN, lab ID…">
+        </div>
+      </div>
+
+      <!-- Lab Requests Table -->
+      <div class="table-card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Patient</th>
+              <th>Investigation / Test</th>
+              <th>Specimen</th>
+              <th>Priority</th>
+              <th>Department</th>
+              <th>Ordered By</th>
+              <th>Status</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="labTableBody">
+            <tr><td colspan="9" style="text-align:center; padding:2rem; color:var(--text-muted);">Loading lab requisitions…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ===================== Modal: Order Lab Test ===================== -->
+<div class="modal-overlay" id="modalOrderLab">
+  <div class="modal-card" style="max-width:580px;">
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:0.6rem;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-amber-500);"><path d="M9 3h6M10 3v6l-6 10a1 1 0 0 0 1 1.5h14a1 1 0 0 0 1-1.5L14 9V3"/></svg>
+        <h3>Order Clinical Lab Test</h3>
+      </div>
+      <button class="btn-icon" onclick="closeModal('modalOrderLab')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="formOrderLab">
+      <div class="modal-body">
+        <div class="field" style="margin-bottom:1rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Patient *</label>
+          <select id="labNewPatient" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+            <option value="">Select a patient…</option>
+          </select>
+        </div>
+
+        <div class="field" style="margin-bottom:1rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Test / Investigation *</label>
+          <input type="text" id="labNewTest" required list="testCatalogList" placeholder="e.g. Comprehensive Metabolic Panel (CMP) + Serum K+" style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+          <datalist id="testCatalogList">
+            <option value="Comprehensive Metabolic Panel (CMP) + Serum K+"></option>
+            <option value="Complete Blood Count (CBC) with Differential"></option>
+            <option value="High-Sensitivity Cardiac Troponin I + Fasting Lipids"></option>
+            <option value="Transthoracic Echocardiogram (TTE)"></option>
+            <option value="Brain MRI with Contrast & Neuro Panel"></option>
+            <option value="12-Lead Electrocardiogram (ECG)"></option>
+            <option value="Glycated Hemoglobin (HbA1c)"></option>
+            <option value="Pediatric Inhalant Allergy Screen & Spirometry"></option>
+            <option value="Urinalysis Complete with Microscopy"></option>
+          </datalist>
+        </div>
+
+        <div class="form-grid-3" style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.75rem; margin-bottom:1rem;">
+          <div class="field">
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Specimen *</label>
+            <select id="labNewSpecimen" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+              <option value="Venous Blood">Venous Blood</option>
+              <option value="Serum Blood">Serum Blood</option>
+              <option value="Urine">Urine</option>
+              <option value="Imaging">Imaging / Scan</option>
+              <option value="Ultrasound">Ultrasound</option>
+            </select>
+          </div>
+          <div class="field">
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Priority *</label>
+            <select id="labNewUrgency" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+              <option value="Routine" selected>Routine</option>
+              <option value="Urgent">Urgent</option>
+              <option value="STAT">STAT Priority</option>
+            </select>
+          </div>
+          <div class="field">
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Target Lab *</label>
+            <select id="labNewDept" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+              <option value="Pathology & Lab">Pathology & Lab</option>
+              <option value="Cardiology Lab">Cardiology Lab</option>
+              <option value="Radiology">Radiology</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:1rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Clinical Indications / Reason for Order *</label>
+          <textarea id="labNewNotes" required rows="2" placeholder="e.g. Evaluate renal function and potassium baseline before escalating ACE inhibitor therapy…" style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text); resize:vertical;"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalOrderLab')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitLab">Submit Order to Laboratory</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===================== Modal: View Lab Order Details ===================== -->
+<div class="modal-overlay" id="modalViewLab">
+  <div class="modal-card" style="max-width:620px;">
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:0.6rem;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><path d="M9 3h6M10 3v6l-6 10a1 1 0 0 0 1 1.5h14a1 1 0 0 0 1-1.5L14 9V3"/></svg>
+        <h3 id="viewLabTitle">Requisition Details</h3>
+      </div>
+      <button class="btn-icon" onclick="closeModal('modalViewLab')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); padding:1rem; margin-bottom:1.2rem; display:grid; grid-template-columns:1fr 1fr; gap:0.6rem; font-size:0.85rem;">
+        <div><b>Order ID:</b> <span id="viewLabId" style="font-family:var(--font-mono); color:var(--color-blue-500); font-weight:600;">--</span></div>
+        <div><b>Ordered Date:</b> <span id="viewLabDate">--</span></div>
+        <div><b>Patient:</b> <span id="viewLabPatient">--</span></div>
+        <div><b>MRN:</b> <span id="viewLabMrn" style="font-family:var(--font-mono);">--</span></div>
+        <div><b>Priority:</b> <span id="viewLabUrgency">--</span></div>
+        <div><b>Current Status:</b> <span id="viewLabStatus">--</span></div>
+      </div>
+
+      <div style="margin-bottom:1rem;">
+        <div style="font-size:0.8rem; font-weight:600; color:var(--text-muted); margin-bottom:0.35rem;">Test Ordered:</div>
+        <b style="font-size:1.05rem; color:var(--text);" id="viewLabTest">--</b>
+        <div style="font-size:0.82rem; color:var(--text-muted); margin-top:0.2rem;">Specimen: <span id="viewLabSpecimen">--</span> · Department: <span id="viewLabDept">--</span></div>
+      </div>
+
+      <div>
+        <div style="font-size:0.8rem; font-weight:600; color:var(--text-muted); margin-bottom:0.35rem;">Clinical Indications & Findings:</div>
+        <div style="background:var(--paper); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.9rem; font-size:0.85rem; line-height:1.5; color:var(--text);" id="viewLabNotes">--</div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('modalViewLab')">Close</button>
+      <button class="btn btn-primary btn-sm" id="btnMarkLabComplete" onclick="markLabComplete()">Mark as Completed</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const pageUser = getCurrentUser() || {};
+  if (pageUser.name) {
+    document.getElementById('sbUserName').textContent = pageUser.name;
+    document.getElementById('sbUserRole').textContent = pageUser.roleLabel || 'Senior Physician';
+    document.getElementById('sbAvatar').textContent = pageUser.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+  }
+
+  function updateDate() {
+    const now = new Date();
+    const str = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+    const el = document.getElementById('labLiveDate');
+    if (el) el.textContent = str;
+  }
+  updateDate();
+
+  let allLabRequests = [];
+  let allPatients = [];
+  let activeViewingId = null;
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
+  async function loadData() {
+    const tbody = document.getElementById('labTableBody');
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:2rem; color:var(--text-muted);">Syncing lab requests with Firestore…</td></tr>';
+
+    try {
+      if (window.ESH_Firebase) {
+        allLabRequests = await window.ESH_Firebase.LabRequests.getAll();
+        allPatients = await window.ESH_Firebase.Patients.getAll();
+      }
+    } catch (e) {
+      console.warn('Error loading lab requests:', e);
+      if (typeof showToast === 'function') showToast('Could not load lab requests: ' + e.message, 'error');
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:2rem; color:var(--color-coral-500);">Error loading lab requests: ${escapeHtml(e.message)}</td></tr>`;
+      return;
+    }
+
+    populatePatientSelect();
+    renderStats();
+    renderTable();
+  }
+
+  function populatePatientSelect() {
+    const sel = document.getElementById('labNewPatient');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Select a patient…</option>' +
+      allPatients.map(p => `<option value="${escapeHtml(p.mrn)}|${escapeHtml(p.name)}">${escapeHtml(p.name)} (${escapeHtml(p.mrn)} · ${escapeHtml(p.department || 'General')})</option>`).join('');
+  }
+
+  function renderStats() {
+    const total = allLabRequests.length;
+    const statTests = allLabRequests.filter(l => l.urgency === 'STAT' || l.urgency === 'Urgent').length;
+    const pending = allLabRequests.filter(l => l.status === 'In Analysis' || l.status === 'Sample Collected' || l.status === 'Ordered').length;
+    const completed = allLabRequests.filter(l => l.status === 'Completed').length;
+
+    document.getElementById('statTotalLab').textContent = total;
+    document.getElementById('statStatLab').textContent = statTests;
+    document.getElementById('statPendingLab').textContent = pending;
+    document.getElementById('statCompletedLab').textContent = completed;
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('labTableBody');
+    const filterUrg = document.getElementById('labFilterUrgency').value;
+    const filterStat = document.getElementById('labFilterStatus').value;
+    const search = (document.getElementById('labFilterSearch').value || '').toLowerCase().trim();
+
+    let list = allLabRequests.slice();
+    if (filterUrg) list = list.filter(l => l.urgency === filterUrg);
+    if (filterStat) list = list.filter(l => l.status === filterStat);
+    if (search) {
+      list = list.filter(l =>
+        (l.patientName && l.patientName.toLowerCase().includes(search)) ||
+        (l.mrn && l.mrn.toLowerCase().includes(search)) ||
+        (l.testName && l.testName.toLowerCase().includes(search)) ||
+        (l.id && l.id.toLowerCase().includes(search))
+      );
+    }
+
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:2.5rem; color:var(--text-muted);">No lab test requisitions found matching filters.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(l => `
+      <tr>
+        <td style="font-family:var(--font-mono); font-weight:600; color:var(--color-blue-500);">${escapeHtml(l.id)}</td>
+        <td>
+          <div style="font-weight:600; color:var(--text);">${escapeHtml(l.patientName)}</div>
+          <div style="font-size:0.75rem; color:var(--text-muted); font-family:var(--font-mono);">${escapeHtml(l.mrn)}</div>
+        </td>
+        <td><b style="color:var(--text);">${escapeHtml(l.testName)}</b></td>
+        <td><span style="font-size:0.85rem; color:var(--text-muted);">${escapeHtml(l.specimen || 'Blood')}</span></td>
+        <td><span class="urgency-badge ${escapeHtml(l.urgency)}">${escapeHtml(l.urgency)}</span></td>
+        <td>${escapeHtml(l.department || 'Pathology')}</td>
+        <td>${escapeHtml(l.doctor)}</td>
+        <td><span class="lab-status-badge ${escapeHtml(l.status)}">${escapeHtml(l.status)}</span></td>
+        <td style="text-align:right; white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" style="padding:0.25rem 0.6rem; font-size:0.75rem;" onclick="viewLabOrder('${escapeHtml(l.id)}')">View Order</button>
+          <button class="btn btn-outline btn-sm" style="padding:0.25rem 0.5rem; font-size:0.75rem; color:var(--color-coral-500); margin-left:0.3rem;" onclick="deleteLabOrder('${escapeHtml(l.id)}')">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  window.deleteLabOrder = async function(id) {
+    if (!confirm(`Delete lab order ${id}?`)) return;
+    try {
+      await window.ESH_Firebase.LabRequests.delete(id);
+      allLabRequests = allLabRequests.filter(l => l.id !== id && l._docId !== id);
+      renderStats();
+      renderTable();
+      showToast(`Lab order ${id} deleted.`, 'success');
+    } catch (e) {
+      showToast('Error deleting lab order: ' + e.message, 'error');
+    }
+  };
+
+  window.viewLabOrder = function(id) {
+    const l = allLabRequests.find(item => item.id === id);
+    if (!l) return;
+    activeViewingId = id;
+
+    document.getElementById('viewLabId').textContent = l.id;
+    document.getElementById('viewLabDate').textContent = l.date;
+    document.getElementById('viewLabPatient').textContent = l.patientName;
+    document.getElementById('viewLabMrn').textContent = l.mrn;
+    document.getElementById('viewLabUrgency').innerHTML = `<span class="urgency-badge ${l.urgency}">${l.urgency}</span>`;
+    document.getElementById('viewLabStatus').innerHTML = `<span class="lab-status-badge ${l.status}">${l.status}</span>`;
+    document.getElementById('viewLabTest').textContent = l.testName;
+    document.getElementById('viewLabSpecimen').textContent = l.specimen || 'Standard';
+    document.getElementById('viewLabDept').textContent = l.department || 'Pathology';
+    document.getElementById('viewLabNotes').textContent = l.notes;
+
+    const btnComplete = document.getElementById('btnMarkLabComplete');
+    if (l.status === 'Completed') {
+      btnComplete.style.display = 'none';
+    } else {
+      btnComplete.style.display = 'inline-block';
+    }
+
+    openModal('modalViewLab');
+  };
+
+  window.markLabComplete = async function() {
+    if (!activeViewingId) return;
+    try {
+      if (window.ESH_Firebase) {
+        await window.ESH_Firebase.LabRequests.updateStatus(activeViewingId, 'Completed');
+      }
+      showToast(`Lab order ${activeViewingId} marked as Completed!`, 'success');
+      closeModal('modalViewLab');
+      await loadData();
+    } catch (e) {
+      showToast('Error updating lab status: ' + e.message, 'error');
+    }
+  };
+
+  // Wire search / filters
+  document.getElementById('labFilterUrgency').addEventListener('change', renderTable);
+  document.getElementById('labFilterStatus').addEventListener('change', renderTable);
+  document.getElementById('labFilterSearch').addEventListener('input', renderTable);
+  document.getElementById('btnRefreshLab').addEventListener('click', () => {
+    loadData();
+    showToast('Lab requests synchronized with Firestore', 'success');
+  });
+
+  // Modal Open
+  document.getElementById('btnOpenOrderLab').addEventListener('click', () => {
+    openModal('modalOrderLab');
+  });
+
+  // Form Submit
+  document.getElementById('formOrderLab').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const patVal = document.getElementById('labNewPatient').value;
+    if (!patVal) {
+      showToast('Please select a patient.', 'error');
+      return;
+    }
+    const [mrn, name] = patVal.split('|');
+    const testName = document.getElementById('labNewTest').value.trim();
+    const specimen = document.getElementById('labNewSpecimen').value;
+    const urgency = document.getElementById('labNewUrgency').value;
+    const department = document.getElementById('labNewDept').value;
+    const notes = document.getElementById('labNewNotes').value.trim();
+
+    const u = getCurrentUser() || {};
+    const doctorName = u.name || 'Dr. Aisha Rao';
+
+    const newReq = {
+      mrn,
+      patientName: name,
+      testName,
+      specimen,
+      urgency,
+      department,
+      notes,
+      doctor: doctorName,
+      status: 'Ordered'
+    };
+
+    const submitBtn = document.getElementById('btnSubmitLab');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Saving…';
+
+    try {
+      if (window.ESH_Firebase) {
+        await window.ESH_Firebase.LabRequests.create(newReq);
+      }
+      showToast(`Lab requisition issued for ${name}!`, 'success');
+      closeModal('modalOrderLab');
+      document.getElementById('formOrderLab').reset();
+      await loadData();
+    } catch (err) {
+      showToast('Error issuing lab test: ' + err.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Submit Order to Laboratory';
+    }
+  });
+
+  // Initial load
+  window.addEventListener('DOMContentLoaded', loadData);
+  if (document.readyState !== 'loading') loadData();
+</script>
+</body>
+</html>

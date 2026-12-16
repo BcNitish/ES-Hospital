@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diagnosis · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+<style>
+  .sev-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .sev-badge.Mild { background: rgba(111, 175, 142, 0.16); color: var(--color-mint-500); }
+  .sev-badge.Moderate { background: rgba(212, 167, 74, 0.16); color: var(--color-amber-500); }
+  .sev-badge.Severe { background: rgba(217, 107, 90, 0.16); color: var(--color-coral-500); }
+  .sev-badge.Acute { background: rgba(230, 57, 70, 0.2); color: #ff6b6b; font-weight: 700; }
+
+  .icd-pill {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    background: var(--ink-100);
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    color: var(--color-blue-500);
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <h1>Diagnosis</h1>
+          <div class="crumb">Clinical / Diagnosis & ICD-10 Records</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-identity">
+          <div class="avatar" id="sbAvatar">--</div>
+          <div class="who">
+            <b id="sbUserName">—</b>
+            <span id="sbUserRole">—</span>
+          </div>
+        </div>
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>Clinical Diagnoses & ICD-10 Assessments</h2>
+          <p>Record medical evaluations, ICD classifications, and patient disease registries.</p>
+        </div>
+        <div class="page-header-actions" style="display:flex; align-items:center; gap:0.75rem;">
+          <div class="live-date-pill" id="liveDatePill" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.45rem 0.85rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:0.8rem; color:var(--text); box-shadow:var(--shadow-sm);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span id="diagLiveDate" style="font-weight:600;">Saturday, Oct 3, 2026</span>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnOpenRecordDiag">+ Record Diagnosis</button>
+          <button class="btn btn-outline btn-sm" id="btnRefreshDiag">Sync</button>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <section class="stat-grid" style="margin-bottom:1.5rem;">
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div></div>
+          <div class="value" id="statTotalDiag">--</div>
+          <div class="label">Total Diagnoses</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box coral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></div></div>
+          <div class="value" id="statCardioDiag">--</div>
+          <div class="label">Cardiovascular Cases</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8Z"/><path d="M12 6v6l4 2"/></svg></div></div>
+          <div class="value" id="statNeuroDiag">--</div>
+          <div class="label">Neurology & Brain</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div></div>
+          <div class="value" id="statSevereDiag">--</div>
+          <div class="label">Severe / High Priority</div>
+        </div>
+      </section>
+
+      <!-- Filter Row -->
+      <div class="table-toolbar">
+        <div class="filter-row">
+          <select id="diagFilterCategory">
+            <option value="">All Clinical Specialties</option>
+            <option value="Cardiovascular">Cardiovascular</option>
+            <option value="Neurological">Neurological</option>
+            <option value="Respiratory">Respiratory</option>
+            <option value="Endocrine">Endocrine</option>
+            <option value="Orthopedic">Orthopedic</option>
+          </select>
+          <select id="diagFilterSeverity">
+            <option value="">All Severities</option>
+            <option value="Mild">Mild</option>
+            <option value="Moderate">Moderate</option>
+            <option value="Severe">Severe</option>
+            <option value="Acute">Acute</option>
+          </select>
+          <input type="search" id="diagFilterSearch" placeholder="Search condition name, ICD code, patient name…">
+        </div>
+      </div>
+
+      <!-- Diagnoses Table -->
+      <div class="table-card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Diag ID</th>
+              <th>Patient</th>
+              <th>ICD-10 Code & Condition</th>
+              <th>Specialty</th>
+              <th>Severity</th>
+              <th>Attending Physician</th>
+              <th>Assessment Date</th>
+              <th style="text-align:right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="diagTableBody">
+            <tr><td colspan="8" style="text-align:center; padding:2rem; color:var(--text-muted);">Loading diagnoses…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ===================== Modal: Record Diagnosis ===================== -->
+<div class="modal-overlay" id="modalRecordDiag">
+  <div class="modal-card" style="max-width:580px;">
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:0.6rem;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-mint-500);"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <h3>Record Clinical Diagnosis</h3>
+      </div>
+      <button class="btn-icon" onclick="closeModal('modalRecordDiag')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="formRecordDiag">
+      <div class="modal-body">
+        <div class="field" style="margin-bottom:1rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Patient *</label>
+          <select id="diagNewPatient" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+            <option value="">Select a patient…</option>
+          </select>
+        </div>
+
+        <div class="form-grid-2" style="display:grid; grid-template-columns:1fr 2fr; gap:0.8rem; margin-bottom:1rem;">
+          <div class="field">
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">ICD-10 Code</label>
+            <input type="text" id="diagNewIcd" placeholder="e.g. I10" style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text); font-family:var(--font-mono);">
+          </div>
+          <div class="field">
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Condition / Diagnosis *</label>
+            <input type="text" id="diagNewCondition" required list="conditionList" placeholder="e.g. Essential (Primary) Hypertension" style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+            <datalist id="conditionList">
+              <option value="Essential (Primary) Hypertension">I10</option>
+              <option value="Atherosclerotic Heart Disease">I25.10</option>
+              <option value="Mitral Valve Prolapse without Regurgitation">I34.1</option>
+              <option value="Migraine, unspecified, intractable">G43.909</option>
+              <option value="Unspecified Pediatric Asthma">J45.909</option>
+              <option value="Type 2 Diabetes Mellitus without complications">E11.9</option>
+              <option value="Chronic Kidney Disease, Stage 2">N18.2</option>
+            </datalist>
+          </div>
+        </div>
+
+        <div class="form-grid-2" style="display:grid; grid-template-columns:1fr 1fr; gap:0.8rem; margin-bottom:1rem;">
+          <div class="field">
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Specialty / Category *</label>
+            <select id="diagNewCategory" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+              <option value="Cardiovascular">Cardiovascular</option>
+              <option value="Neurological">Neurological</option>
+              <option value="Respiratory">Respiratory</option>
+              <option value="Endocrine">Endocrine</option>
+              <option value="Pediatrics">Pediatrics</option>
+              <option value="Orthopedic">Orthopedic</option>
+            </select>
+          </div>
+          <div class="field">
+            <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Severity *</label>
+            <select id="diagNewSeverity" required style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text);">
+              <option value="Mild">Mild</option>
+              <option value="Moderate" selected>Moderate</option>
+              <option value="Severe">Severe</option>
+              <option value="Acute">Acute</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:1rem;">
+          <label style="font-size:0.8rem; font-weight:600; color:var(--text-muted);">Clinical Notes & Examination Findings *</label>
+          <textarea id="diagNewNotes" required rows="3" placeholder="Document physical examination findings, symptom onset, diagnostic workup, and clinical impression…" style="width:100%; padding:0.6rem 0.8rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text); resize:vertical;"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalRecordDiag')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitDiag">Save to Patient Chart</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===================== Modal: View Diagnosis Details ===================== -->
+<div class="modal-overlay" id="modalViewDiag">
+  <div class="modal-card" style="max-width:600px;">
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:0.6rem;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <h3 id="viewDiagTitle">Diagnosis Details</h3>
+      </div>
+      <button class="btn-icon" onclick="closeModal('modalViewDiag')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); padding:1rem; margin-bottom:1.2rem; display:grid; grid-template-columns:1fr 1fr; gap:0.6rem; font-size:0.85rem;">
+        <div><b>Patient:</b> <span id="viewPatientName">--</span> (<span id="viewPatientMrn" style="font-family:var(--font-mono);">--</span>)</div>
+        <div><b>Specialty:</b> <span id="viewCategory">--</span></div>
+        <div><b>Attending Doctor:</b> <span id="viewDoctor">--</span></div>
+        <div><b>Severity:</b> <span id="viewSeverityBadge">--</span></div>
+      </div>
+
+      <div style="margin-bottom:1rem;">
+        <div style="font-size:0.8rem; font-weight:600; color:var(--text-muted); margin-bottom:0.35rem;">ICD Classification:</div>
+        <div style="display:flex; align-items:center; gap:0.6rem;">
+          <span class="icd-pill" id="viewIcdCode">--</span>
+          <b style="font-size:1rem; color:var(--text);" id="viewCondition">--</b>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:0.8rem; font-weight:600; color:var(--text-muted); margin-bottom:0.35rem;">Clinical Notes & Impression:</div>
+        <div style="background:var(--paper); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.9rem; font-size:0.85rem; line-height:1.5; color:var(--text);" id="viewNotes">--</div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-outline btn-sm" onclick="closeModal('modalViewDiag')">Close</button>
+      <a href="prescriptions.html" class="btn btn-primary btn-sm">Issue Rx for this Diagnosis</a>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const pageUser = getCurrentUser() || {};
+  if (pageUser.name) {
+    document.getElementById('sbUserName').textContent = pageUser.name;
+    document.getElementById('sbUserRole').textContent = pageUser.roleLabel || 'Senior Physician';
+    document.getElementById('sbAvatar').textContent = pageUser.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+  }
+
+  function updateDate() {
+    const now = new Date();
+    const str = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+    const el = document.getElementById('diagLiveDate');
+    if (el) el.textContent = str;
+  }
+  updateDate();
+
+  let allDiagnoses = [];
+  let allPatients = [];
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
+  async function loadData() {
+    const tbody = document.getElementById('diagTableBody');
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:2rem; color:var(--text-muted);">Syncing diagnoses with Firestore…</td></tr>';
+
+    try {
+      if (window.ESH_Firebase) {
+        allDiagnoses = await window.ESH_Firebase.Diagnoses.getAll();
+        allPatients = await window.ESH_Firebase.Patients.getAll();
+      }
+    } catch (e) {
+      console.warn('Error loading diagnoses:', e);
+      if (typeof showToast === 'function') showToast('Could not load diagnoses: ' + e.message, 'error');
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:2rem; color:var(--color-coral-500);">Error loading diagnoses: ${escapeHtml(e.message)}</td></tr>`;
+      return;
+    }
+
+    populatePatientSelect();
+    renderStats();
+    renderTable();
+  }
+
+  function populatePatientSelect() {
+    const sel = document.getElementById('diagNewPatient');
+    if (!sel) return;
+    sel.innerHTML = '<option value="">Select a patient…</option>' +
+      allPatients.map(p => `<option value="${escapeHtml(p.mrn)}|${escapeHtml(p.name)}">${escapeHtml(p.name)} (${escapeHtml(p.mrn)} · ${escapeHtml(p.department || 'General')})</option>`).join('');
+  }
+
+  function renderStats() {
+    const total = allDiagnoses.length;
+    const cardio = allDiagnoses.filter(d => d.category === 'Cardiovascular').length;
+    const neuro = allDiagnoses.filter(d => d.category === 'Neurological').length;
+    const severe = allDiagnoses.filter(d => d.severity === 'Severe' || d.severity === 'Acute').length;
+
+    document.getElementById('statTotalDiag').textContent = total;
+    document.getElementById('statCardioDiag').textContent = cardio;
+    document.getElementById('statNeuroDiag').textContent = neuro;
+    document.getElementById('statSevereDiag').textContent = severe;
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('diagTableBody');
+    const filterCat = document.getElementById('diagFilterCategory').value;
+    const filterSev = document.getElementById('diagFilterSeverity').value;
+    const search = (document.getElementById('diagFilterSearch').value || '').toLowerCase().trim();
+
+    let list = allDiagnoses.slice();
+    if (filterCat) list = list.filter(d => d.category === filterCat);
+    if (filterSev) list = list.filter(d => d.severity === filterSev);
+    if (search) {
+      list = list.filter(d =>
+        (d.patientName && d.patientName.toLowerCase().includes(search)) ||
+        (d.mrn && d.mrn.toLowerCase().includes(search)) ||
+        (d.condition && d.condition.toLowerCase().includes(search)) ||
+        (d.icdCode && d.icdCode.toLowerCase().includes(search))
+      );
+    }
+
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:2.5rem; color:var(--text-muted);">No diagnosis records found matching filter.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = list.map(d => `
+      <tr>
+        <td style="font-family:var(--font-mono); font-weight:600; color:var(--color-blue-500);">${escapeHtml(d.id)}</td>
+        <td>
+          <div style="font-weight:600; color:var(--text);">${escapeHtml(d.patientName)}</div>
+          <div style="font-size:0.75rem; color:var(--text-muted); font-family:var(--font-mono);">${escapeHtml(d.mrn)}</div>
+        </td>
+        <td>
+          <div style="display:flex; align-items:center; gap:0.5rem;">
+            <span class="icd-pill">${escapeHtml(d.icdCode || 'ICD')}</span>
+            <b style="color:var(--text);">${escapeHtml(d.condition)}</b>
+          </div>
+        </td>
+        <td>${escapeHtml(d.category)}</td>
+        <td><span class="sev-badge ${escapeHtml(d.severity)}">${escapeHtml(d.severity)}</span></td>
+        <td>${escapeHtml(d.doctor)}</td>
+        <td style="font-size:0.82rem; color:var(--text-muted);">${escapeHtml(d.date)}</td>
+        <td style="text-align:right; white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" style="padding:0.25rem 0.6rem; font-size:0.75rem;" onclick="viewDiagDetails('${escapeHtml(d.id)}')">View Notes</button>
+          <button class="btn btn-outline btn-sm" style="padding:0.25rem 0.5rem; font-size:0.75rem; color:var(--color-coral-500); margin-left:0.3rem;" onclick="deleteDiagnosis('${escapeHtml(d.id)}')">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  window.deleteDiagnosis = async function(id) {
+    if (!confirm(`Delete diagnosis record ${id}?`)) return;
+    try {
+      await window.ESH_Firebase.Diagnoses.delete(id);
+      allDiagnoses = allDiagnoses.filter(d => d.id !== id && d._docId !== id);
+      renderStats();
+      renderTable();
+      showToast(`Diagnosis ${id} deleted.`, 'success');
+    } catch (e) {
+      showToast('Error deleting diagnosis: ' + e.message, 'error');
+    }
+  };
+
+  window.viewDiagDetails = function(id) {
+    const d = allDiagnoses.find(item => item.id === id);
+    if (!d) return;
+
+    document.getElementById('viewPatientName').textContent = d.patientName;
+    document.getElementById('viewPatientMrn').textContent = d.mrn;
+    document.getElementById('viewCategory').textContent = d.category;
+    document.getElementById('viewDoctor').textContent = d.doctor;
+    document.getElementById('viewSeverityBadge').innerHTML = `<span class="sev-badge ${d.severity}">${d.severity}</span>`;
+    document.getElementById('viewIcdCode').textContent = d.icdCode || 'ICD-10';
+    document.getElementById('viewCondition').textContent = d.condition;
+    document.getElementById('viewNotes').textContent = d.notes;
+
+    openModal('modalViewDiag');
+  };
+
+  // Wire search / filters
+  document.getElementById('diagFilterCategory').addEventListener('change', renderTable);
+  document.getElementById('diagFilterSeverity').addEventListener('change', renderTable);
+  document.getElementById('diagFilterSearch').addEventListener('input', renderTable);
+  document.getElementById('btnRefreshDiag').addEventListener('click', () => {
+    loadData();
+    showToast('Diagnoses synchronized with Firestore', 'success');
+  });
+
+  // Modal Open
+  document.getElementById('btnOpenRecordDiag').addEventListener('click', () => {
+    openModal('modalRecordDiag');
+  });
+
+  // Form Submit
+  document.getElementById('formRecordDiag').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const patVal = document.getElementById('diagNewPatient').value;
+    if (!patVal) {
+      showToast('Please select a patient.', 'error');
+      return;
+    }
+    const [mrn, name] = patVal.split('|');
+    const icdCode = document.getElementById('diagNewIcd').value.trim() || 'ICD-10';
+    const condition = document.getElementById('diagNewCondition').value.trim();
+    const category = document.getElementById('diagNewCategory').value;
+    const severity = document.getElementById('diagNewSeverity').value;
+    const notes = document.getElementById('diagNewNotes').value.trim();
+
+    const u = getCurrentUser() || {};
+    const doctorName = u.name || 'Dr. Aisha Rao';
+
+    const newDiag = {
+      mrn,
+      patientId: mrn,
+      patientName: name,
+      icdCode,
+      condition,
+      category,
+      severity,
+      notes,
+      doctor: doctorName,
+    };
+
+    const submitBtn = document.getElementById('btnSubmitDiag');
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Saving…';
+
+    try {
+      if (window.ESH_Firebase) {
+        await window.ESH_Firebase.Diagnoses.create(newDiag);
+      }
+      showToast(`Diagnosis recorded for ${name}!`, 'success');
+      closeModal('modalRecordDiag');
+      document.getElementById('formRecordDiag').reset();
+      await loadData();
+    } catch (err) {
+      showToast('Error recording diagnosis: ' + err.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Save to Patient Chart';
+    }
+  });
+
+  // Initial load
+  window.addEventListener('DOMContentLoaded', loadData);
+  if (document.readyState !== 'loading') loadData();
+</script>
+</body>
+</html>

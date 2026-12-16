@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Recommendation · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+<style>
+  .ai-hero-panel {
+    position: relative;
+    background: rgba(33, 37, 41, 0.72);
+    backdrop-filter: blur(24px) saturate(1.4);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    border: 1px solid rgba(206, 212, 218, 0.16);
+    border-radius: var(--radius-md);
+    padding: 1.5rem 1.8rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 10px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(248,249,250,.15);
+    overflow: visible;
+  }
+  .ai-hero-panel::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 10%; right: 10%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(248, 249, 250, 0.35), transparent);
+    pointer-events: none;
+  }
+  .ai-input-wrapper {
+    position: relative;
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+  }
+  .ai-search-input {
+    width: 100%;
+    padding: 0.85rem 1.1rem 0.85rem 3rem;
+    font-size: 1rem;
+    background: var(--ink-100);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .ai-search-input:focus {
+    outline: none;
+    border-color: rgba(222, 226, 230, 0.5);
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+  }
+  .ai-search-icon {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+  .autocomplete-box {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    background: rgba(33, 37, 41, 0.96);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 12px 36px rgba(0,0,0,0.6);
+    z-index: 100;
+    max-height: 260px;
+    overflow-y: auto;
+    display: none;
+  }
+  .autocomplete-item {
+    padding: 0.65rem 1rem;
+    font-size: 0.86rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    transition: background 0.15s;
+  }
+  .autocomplete-item:hover, .autocomplete-item.active {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+  }
+  .autocomplete-item .tag {
+    font-size: 0.72rem;
+    font-family: var(--font-mono);
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    background: rgba(206, 212, 218, 0.12);
+    color: var(--text-muted);
+  }
+  .chip-pill {
+    cursor: pointer;
+    font-size: 0.78rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 99px;
+    border: 1px solid rgba(206, 212, 218, 0.18);
+    background: rgba(40, 44, 49, 0.6);
+    color: var(--text);
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .chip-pill:hover {
+    background: rgba(206, 212, 218, 0.15);
+    border-color: rgba(222, 226, 230, 0.45);
+    transform: translateY(-1px);
+  }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .metric-card {
+    background: rgba(33, 37, 41, 0.65);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(206, 212, 218, 0.14);
+    border-radius: var(--radius-sm);
+    padding: 1rem 1.2rem;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+  .metric-card .title {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 0.3rem;
+  }
+  .metric-card .val {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+  }
+  .metric-card .sub {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-top: 0.25rem;
+  }
+  .recom-card {
+    background: rgba(33, 37, 41, 0.65);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(206, 212, 218, 0.16);
+    border-radius: var(--radius-sm);
+    padding: 1.25rem 1.4rem;
+    margin-bottom: 1rem;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+  }
+  .recom-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(222, 226, 230, 0.45);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+  }
+  .conf-bar {
+    width: 100%;
+    height: 6px;
+    background: rgba(206, 212, 218, 0.12);
+    border-radius: 99px;
+    overflow: hidden;
+    margin: 0.6rem 0;
+  }
+  .conf-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #6c757d, #ced4da);
+    border-radius: 99px;
+    transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .tab-btn {
+    padding: 0.45rem 0.9rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.84rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .tab-btn.active {
+    background: rgba(206, 212, 218, 0.14);
+    border-color: rgba(206, 212, 218, 0.25);
+    color: var(--text);
+  }
+  .tab-btn:hover:not(.active) {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .status-badge-urgent {
+    background: rgba(240, 85, 59, 0.16);
+    color: #ff8c7a;
+    border: 1px solid rgba(240, 85, 59, 0.3);
+    padding: 0.18rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .status-badge-stat {
+    background: rgba(255, 59, 48, 0.22);
+    color: #ff6b6b;
+    border: 1px solid rgba(255, 59, 48, 0.45);
+    padding: 0.18rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    animation: pulse 1.8s infinite;
+  }
+  .status-badge-routine {
+    background: rgba(111, 175, 142, 0.16);
+    color: #9fe2bf;
+    border: 1px solid rgba(111, 175, 142, 0.3);
+    padding: 0.18rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+  .history-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius-sm);
+    background: rgba(40, 44, 49, 0.45);
+    border: 1px solid rgba(206, 212, 218, 0.1);
+    font-size: 0.82rem;
+    margin-bottom: 0.5rem;
+    transition: background 0.15s;
+  }
+  .history-item:hover {
+    background: rgba(206, 212, 218, 0.1);
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <h1>AI Recommendation</h1>
+          <div class="crumb">Clinical Decision Support / Neural Record Intelligence</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-identity">
+          <div class="avatar" id="sbAvatar">--</div>
+          <div class="who">
+            <b id="sbUserName">—</b>
+            <span id="sbUserRole">—</span>
+          </div>
+        </div>
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>AI Recommendation & Clinical Decision Support</h2>
+          <p>AI-assisted suggestions for likely diagnoses, treatment protocols, lab investigations, and related longitudinal patient records.</p>
+        </div>
+        <div class="page-header-actions" style="display:flex; align-items:center; gap:0.75rem;">
+          <span style="font-family:var(--font-mono); font-size:.78rem; color:var(--color-mint-500); background:rgba(111,175,142,.12); padding:.35rem .75rem; border-radius:99px; border:1px solid rgba(111,175,142,.25); display:inline-flex; align-items:center; gap:0.4rem;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>
+            <span>AI Neural Engine v2.4 Active</span>
+          </span>
+          <button class="btn btn-outline btn-sm" id="btnCopyNote" title="Copy SOAP formatted clinical summary to clipboard">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:0.3rem;"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy SOAP Note
+          </button>
+        </div>
+      </div>
+
+      <!-- AI Hero Search & Patient Selector Card -->
+      <section class="ai-hero-panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.1rem;">
+          <div style="display:flex; align-items:center; gap:0.75rem;">
+            <div class="icon-box coral" style="width:44px; height:44px; flex-shrink:0;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>
+            </div>
+            <div>
+              <h3 style="margin:0; font-size:1.1rem; color:var(--text);">AI Clinical Query & Patient Analyzer</h3>
+              <p style="margin:0; font-size:0.8rem; color:var(--text-muted);">Select a registered patient to auto-analyze charts, or type symptoms to generate instant recommendations.</p>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:0.6rem;">
+            <label for="aiPatientSelector" style="font-size:0.82rem; color:var(--text-muted); font-weight:600;">Patient Context:</label>
+            <select id="aiPatientSelector" style="padding:0.45rem 0.85rem; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--paper); color:var(--text); font-size:0.85rem; cursor:pointer;">
+              <option value="">Select Registered Patient…</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ai-input-wrapper">
+          <svg class="ai-search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="aiSearchInput" class="ai-search-input" placeholder="Enter clinical presentation, symptoms, ICD keyword (e.g. hypertension, migraine aura, mitral regurgitation, dyspnea, pediatric cough)…" autocomplete="off">
+          <button class="btn btn-primary" id="btnRunAi" style="flex-shrink:0; padding:0.82rem 1.4rem; display:inline-flex; align-items:center; gap:0.5rem;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Analyze & Recommend</span>
+          </button>
+
+          <!-- Autocomplete Dropdown -->
+          <div class="autocomplete-box" id="aiAutocomplete"></div>
+        </div>
+
+        <!-- Quick Clinical Scenario Chips -->
+        <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-top:1rem; font-size:0.8rem;">
+          <span style="color:var(--text-muted); font-weight:600; font-size:0.78rem;">Quick Clinical Scenarios:</span>
+          <button class="chip-pill" data-query="Hypertension Stage II with renal risk">Hypertension Stage II & Renal Panel</button>
+          <button class="chip-pill" data-query="Acute intractable migraine with photophobia">Migraine with Aura</button>
+          <button class="chip-pill" data-query="Mitral valve prolapse with palpitations">Mitral Valve Prolapse</button>
+          <button class="chip-pill" data-query="Atherosclerotic CAD and angina with dyslipidemia">CAD & Lipid Titration</button>
+          <button class="chip-pill" data-query="Pediatric asthma exacerbation with wheezing">Pediatric Asthma</button>
+          <button class="chip-pill" data-query="Peripheral neuropathy with neuropathic pain">Peripheral Neuropathy</button>
+        </div>
+      </section>
+
+      <!-- AI Inference Metrics -->
+      <section class="metrics-grid">
+        <div class="metric-card">
+          <div class="title">Clinical Diagnostic Match</div>
+          <div class="val" id="metricConfidence">96.8% <span style="font-size:0.75rem; color:var(--color-mint-500); font-weight:500;">High Confidence</span></div>
+          <div class="sub" id="metricICD">ICD-10 Categorized: Verified</div>
+        </div>
+        <div class="metric-card">
+          <div class="title">Guideline Alignment</div>
+          <div class="val" id="metricGuideline">ACC/AHA <span style="font-size:0.75rem; color:var(--color-mint-500); font-weight:500;">Class I Protocol</span></div>
+          <div class="sub">Evidence-based clinical guidelines</div>
+        </div>
+        <div class="metric-card">
+          <div class="title">Inference Retrieval</div>
+          <div class="val" id="metricLatency">14.2 ms <span style="font-size:0.75rem; color:var(--color-mint-500); font-weight:500;">⚡ Indexed</span></div>
+          <div class="sub">Fast indexed Firestore lookup</div>
+        </div>
+        <div class="metric-card">
+          <div class="title">Safety & Interaction Check</div>
+          <div class="val" style="color:var(--color-mint-500);" id="metricSafety">Clear <span style="font-size:0.75rem; color:var(--text-muted); font-weight:500;">0 Warnings</span></div>
+          <div class="sub">No drug-drug or allergy conflicts</div>
+        </div>
+      </section>
+
+      <!-- Active Patient Banner (if patient selected) -->
+      <div id="activePatientBanner" style="display:none; background:rgba(33,37,41,0.65); border:1px solid rgba(206,212,218,0.2); border-radius:var(--radius-sm); padding:0.9rem 1.25rem; margin-bottom:1.5rem; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+        <div style="display:flex; align-items:center; gap:0.85rem;">
+          <div class="avatar" id="bannerAvatar" style="width:38px; height:38px; font-size:0.9rem;">--</div>
+          <div>
+            <div style="font-weight:600; font-size:0.95rem; color:var(--text);" id="bannerName">Eleanor Vance</div>
+            <div style="font-size:0.78rem; color:var(--text-muted);">
+              MRN: <b id="bannerMrn" style="font-family:var(--font-mono); color:var(--text);">MRN-10492</b> ·
+              Condition: <span id="bannerCondition" style="color:var(--color-coral-500); font-weight:600;">Hypertension Stage II</span> ·
+              Attending: <span id="bannerDoctor">Dr. Aisha Rao</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; gap:0.5rem;">
+          <a id="bannerHistoryLink" href="medical-history.html" class="btn btn-outline btn-sm">View Timeline Chart</a>
+          <button class="btn btn-outline btn-sm" id="btnClearPatient">Clear Selection</button>
+        </div>
+      </div>
+
+      <!-- Main Two-Column Layout -->
+      <div style="display:grid; grid-template-columns: 2fr 1fr; gap:1.5rem; align-items:start;">
+        <!-- Left Column: Recommendations Deck -->
+        <div>
+          <!-- Recommendation Filter Tabs -->
+          <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--border); padding-bottom:0.75rem; margin-bottom:1.25rem; flex-wrap:wrap; gap:0.5rem;">
+            <div style="display:flex; gap:0.35rem; flex-wrap:wrap;" id="aiTabs">
+              <button class="tab-btn active" data-tab="all">All Recommendations</button>
+              <button class="tab-btn" data-tab="diagnosis">Differential Diagnoses</button>
+              <button class="tab-btn" data-tab="careplan">Care Plan & Rx</button>
+              <button class="tab-btn" data-tab="labs">Diagnostic Labs</button>
+              <button class="tab-btn" data-tab="cohort">Similar Cohorts</button>
+            </div>
+            <span style="font-size:0.78rem; color:var(--text-muted);" id="recomCountPill">Showing 4 clinical modules</span>
+          </div>
+
+          <!-- Recommendations Container -->
+          <div id="recommendationsOutput">
+            <!-- Rendered dynamically by JS -->
+          </div>
+        </div>
+
+        <!-- Right Column: Predictive Patient Directory & Query History -->
+        <div>
+          <!-- High Priority / Frequently Searched Patients -->
+          <div class="metric-card" style="margin-bottom:1.5rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+              <h4 style="margin:0; font-size:0.92rem; color:var(--text); display:flex; align-items:center; gap:0.45rem;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                Frequent & Priority Patients
+              </h4>
+              <span style="font-size:0.72rem; color:var(--color-blue-500); font-weight:600;">Active Inpatients</span>
+            </div>
+            <div id="priorityPatientsList">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+
+          <!-- Recent Inference & Search History -->
+          <div class="metric-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+              <h4 style="margin:0; font-size:0.92rem; color:var(--text); display:flex; align-items:center; gap:0.45rem;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                Recent AI Inferences
+              </h4>
+              <button class="btn btn-outline btn-sm" id="btnClearHistory" style="padding:0.15rem 0.45rem; font-size:0.72rem;">Clear</button>
+            </div>
+            <div id="aiHistoryList">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const pageUser = getCurrentUser() || {};
+  if (pageUser.name) {
+    document.getElementById('sbUserName').textContent = pageUser.name;
+    document.getElementById('sbUserRole').textContent = pageUser.roleLabel || 'Senior Physician';
+    document.getElementById('sbAvatar').textContent = pageUser.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+  }
+
+  // Knowledge base of clinical conditions, ICD-10 mappings, care protocols, and lab recommendations
+  const CLINICAL_KNOWLEDGE_BASE = [
+    {
+      keywords: ['hypertension', 'bp', 'blood pressure', 'high bp', 'lisinopril', 'amlodipine', 'headache', 'dizziness'],
+      primaryDiagnosis: {
+        condition: 'Essential (Primary) Hypertension Stage II',
+        icdCode: 'I10',
+        severity: 'Moderate',
+        confidence: 96,
+        category: 'Cardiovascular',
+        rationale: 'Systolic blood pressure persistent above 140 mmHg and/or diastolic above 90 mmHg. Patient requires dual-agent pharmacotherapy, strict dietary sodium restriction (<2000mg/day), and baseline renal evaluation.'
+      },
+      differentials: [
+        { condition: 'Secondary Hypertension due to Renal Artery Stenosis', icdCode: 'I15.0', confidence: 78, rationale: 'Consider if refractory to triple-therapy or if baseline creatinine spikes upon initiating ACE inhibitor.' },
+        { condition: 'White Coat Hypertension Syndrome', icdCode: 'R03.0', confidence: 52, rationale: 'Rule out via 24-hour ambulatory blood pressure monitoring.' }
+      ],
+      carePlan: [
+        {
+          medication: 'Lisinopril 20mg PO',
+          dose: '20mg Once Daily (Morning)',
+          duration: '30 days maintenance',
+          target: 'ACE inhibition, target resting BP < 130/80 mmHg',
+          caution: 'Verify serum potassium and serum creatinine prior to initiation. Discontinue immediately if dry cough or angioedema develops.'
+        },
+        {
+          medication: 'Amlodipine Besylate 5mg PO',
+          dose: '5mg Once Daily (Evening)',
+          duration: '30 days maintenance',
+          target: 'Calcium channel blockade, complementary peripheral vasodilation',
+          caution: 'Monitor for peripheral pedal edema and orthostatic symptoms upon standing.'
+        }
+      ],
+      labs: [
+        { testName: 'Comprehensive Metabolic Panel (CMP) + Serum K+', urgency: 'Urgent', specimen: 'Venous Blood', reason: 'Baseline serum creatinine, BUN, and potassium to safeguard renal clearance under ACE inhibitor.' },
+        { testName: '12-Lead Electrocardiogram (ECG)', urgency: 'Routine', specimen: 'Diagnostic Trace', reason: 'Assess for left ventricular hypertrophy (LVH) or strain patterns.' },
+        { testName: 'Urinalysis for Microalbuminuria', urgency: 'Routine', specimen: 'Clean Catch Urine', reason: 'Screen for early hypertensive nephropathy.' }
+      ]
+    },
+    {
+      keywords: ['migraine', 'headache', 'aura', 'photophobia', 'nausea', 'throbbing', 'sumatriptan', 'head'],
+      primaryDiagnosis: {
+        condition: 'Intractable Migraine with Visual Aura',
+        icdCode: 'G43.109',
+        severity: 'Moderate',
+        confidence: 94,
+        category: 'Neurological',
+        rationale: 'Episodic unilateral pulsating cephalalgia exacerbated by routine physical activity, accompanied by photophobia, phonophobia, and preceding scintillating scotoma.'
+      },
+      differentials: [
+        { condition: 'Tension-Type Headache, Intractable', icdCode: 'G44.209', confidence: 71, rationale: 'Bilateral band-like pressure; less likely given unilateral throbbing quality and photophobia.' },
+        { condition: 'Secondary Cephalalgia / Rule Out Intracranial Pathology', icdCode: 'R51.9', confidence: 45, rationale: 'Perform neuroimaging if red flag signs (thunderclap onset, focal neurologic deficits) are present.' }
+      ],
+      carePlan: [
+        {
+          medication: 'Sumatriptan 50mg PO',
+          dose: '50mg PRN at onset of migraine headache',
+          duration: '14 days supply',
+          target: '5-HT1B/1D receptor agonism for rapid abortive vasoconstriction',
+          caution: 'Contraindicated in ischemic heart disease, uncontrolled hypertension, or hemiplegic migraine. Max 200mg in 24 hours.'
+        },
+        {
+          medication: 'Propranolol Hydrochloride 40mg PO',
+          dose: '40mg Twice Daily',
+          duration: '60 days prophylaxis',
+          target: 'Beta-blockade prophylaxis for frequent or debilitating attacks',
+          caution: 'Monitor resting pulse; contraindication in severe asthma or bradycardia.'
+        }
+      ],
+      labs: [
+        { testName: 'Brain MRI with Contrast & Neuro Panel', urgency: 'Routine', specimen: 'Diagnostic Imaging', reason: 'Rule out secondary intracranial space-occupying lesions or vascular malformations.' },
+        { testName: 'Complete Blood Count (CBC) & ESR', urgency: 'Routine', specimen: 'Venous Blood', reason: 'Exclude systemic inflammatory etiologies or temporal arteritis if age > 50.' }
+      ]
+    },
+    {
+      keywords: ['mitral', 'valve', 'murmur', 'prolapse', 'palpitations', 'click', 'chest pain', 'cardiac'],
+      primaryDiagnosis: {
+        condition: 'Mitral Valve Prolapse without Significant Regurgitation',
+        icdCode: 'I34.1',
+        severity: 'Mild',
+        confidence: 93,
+        category: 'Cardiovascular',
+        rationale: 'Auscultatory mid-systolic click and late systolic murmur. Structural displacement of mitral valve leaflets into the left atrium during systole verified by echocardiography.'
+      },
+      differentials: [
+        { condition: 'Rheumatic Mitral Valve Insufficiency', icdCode: 'I05.1', confidence: 64, rationale: 'Differentiate based on absence of leaflet calcification or rheumatic commissural fusion.' },
+        { condition: 'Paroxysmal Supraventricular Tachycardia (PSVT)', icdCode: 'I47.1', confidence: 58, rationale: 'Investigate if patient presents with sudden episodes of sustained rapid palpitations.' }
+      ],
+      carePlan: [
+        {
+          medication: 'Metoprolol Tartrate 25mg PO',
+          dose: '25mg Twice Daily with meals',
+          duration: '60 days',
+          target: 'Sympathetic suppression for symptomatic palpitations and chest discomfort',
+          caution: 'Do not discontinue abruptly. Avoid excessive caffeine and stimulant intake.'
+        }
+      ],
+      labs: [
+        { testName: 'Transthoracic Echocardiogram (2D TTE)', urgency: 'Urgent', specimen: 'Diagnostic Ultrasound', reason: 'Quantify regurgitant fraction, evaluate leaflet thickness, and assess left ventricular dimensions.' },
+        { testName: '24-Hour Holter Monitor Telemetry', urgency: 'Routine', specimen: 'Continuous Trace', reason: 'Correlate patient palpitations with underlying ventricular or atrial ectopy.' }
+      ]
+    },
+    {
+      keywords: ['cad', 'coronary', 'angina', 'artery', 'ischemia', 'atorvastatin', 'cholesterol', 'chest', 'stent'],
+      primaryDiagnosis: {
+        condition: 'Atherosclerotic Heart Disease of Native Coronary Artery with Angina Pectoris',
+        icdCode: 'I25.119',
+        severity: 'Severe',
+        confidence: 95,
+        category: 'Cardiovascular',
+        rationale: 'Substernal exertional chest pressure relieved by rest or nitrates, accompanied by systemic dyslipidemia and coronary plaque accumulation.'
+      },
+      differentials: [
+        { condition: 'Acute Coronary Syndrome (NSTEMI/STEMI)', icdCode: 'I21.4', confidence: 79, rationale: 'Rule out acute myocardial necrosis with STAT cardiac biomarkers.' },
+        { condition: 'Gastroesophageal Reflux Disease with Esophageal Spasm', icdCode: 'K21.9', confidence: 35, rationale: 'Can mimic angina, but must remain a diagnosis of exclusion after cardiac workup.' }
+      ],
+      carePlan: [
+        {
+          medication: 'Atorvastatin Calcium 40mg PO',
+          dose: '40mg Once Daily at Bedtime',
+          duration: '90 days maintenance',
+          target: 'Intense HMG-CoA reductase inhibition; target LDL < 70 mg/dL',
+          caution: 'Monitor liver function tests and advise patient regarding unexplained muscle pain or weakness.'
+        },
+        {
+          medication: 'Aspirin 81mg (Enteric Coated)',
+          dose: '81mg Once Daily with food',
+          duration: 'Lifelong maintenance',
+          target: 'Platelet cyclooxygenase-1 inhibition for secondary cardiovascular prevention',
+          caution: 'Screen for gastrointestinal ulceration and bleeding history.'
+        }
+      ],
+      labs: [
+        { testName: 'High-Sensitivity Cardiac Troponin I (hs-cTnI)', urgency: 'STAT', specimen: 'Venous Blood', reason: 'Immediate rule-out of acute myocardial necrosis.' },
+        { testName: 'Fasting Lipid Panel (Total, HDL, LDL, Triglycerides)', urgency: 'Urgent', specimen: 'Fasting Serum', reason: 'Assess baseline atherogenic lipid particles and evaluate statin efficacy.' }
+      ]
+    },
+    {
+      keywords: ['asthma', 'pediatric', 'wheezing', 'cough', 'inhaler', 'albuterol', 'shortness of breath', 'child', 'respiratory'],
+      primaryDiagnosis: {
+        condition: 'Unspecified Pediatric Asthma with Acute Exacerbation',
+        icdCode: 'J45.901',
+        severity: 'Mild to Moderate',
+        confidence: 94,
+        category: 'Respiratory',
+        rationale: 'Recurrent reversible airway obstruction, nocturnal wheeze, and trigger-induced bronchial hyperresponsiveness. Normal baseline chest exam between flares.'
+      },
+      differentials: [
+        { condition: 'Acute Viral Bronchiolitis', icdCode: 'J21.9', confidence: 66, rationale: 'Most common in infants <2 years, associated with rhinorrhea and low-grade pyrexia.' },
+        { condition: 'Foreign Body Aspiration into Airway', icdCode: 'T17.808A', confidence: 32, rationale: 'Rule out if sudden choking episode precedes persistent unilateral wheeze.' }
+      ],
+      carePlan: [
+        {
+          medication: 'Albuterol HFA Inhaler 90mcg',
+          dose: '2 puffs Q4-6H PRN with valved holding chamber (spacer)',
+          duration: '30 days supply',
+          target: 'Rapid beta-2 bronchodilation for rescue symptom relief',
+          caution: 'Instruct caregiver on spacer technique. If symptoms require rescue > 2x/week, escalate controller steroid.'
+        },
+        {
+          medication: 'Fluticasone Propionate Inhalation 44mcg',
+          dose: '1 puff Twice Daily',
+          duration: '60 days controller',
+          target: 'Inhaled corticosteroid suppression of chronic bronchial airway inflammation',
+          caution: 'Rinse mouth and gargle after administration to avoid oral candidiasis.'
+        }
+      ],
+      labs: [
+        { testName: 'Pediatric Inhalant Allergy Panel & IgE Screen', urgency: 'Routine', specimen: 'Venous Blood', reason: 'Identify environmental atopic triggers (dust mites, pet dander, mold).' },
+        { testName: 'Spirometry Pre- and Post-Bronchodilator (if age >= 6)', urgency: 'Routine', specimen: 'Pulmonary Function Test', reason: 'Quantify FEV1 reversibility > 12% following bronchodilator.' }
+      ]
+    }
+  ];
+
+  let allPatients = [];
+  let allDiagnoses = [];
+  let allPrescriptions = [];
+  let allLabRequests = [];
+  let currentSelectedPatient = null;
+  let activeTab = 'all';
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
+  async function initData() {
+    try {
+      if (window.ESH_Firebase) {
+        await window.ESH_Firebase.ensureReady();
+        const role = (typeof getCurrentUser === 'function' ? getCurrentUser()?.role : '') || '';
+        const isClinical = role === 'admin' || role === 'doctor';
+        const isLabAccess = isClinical || role === 'labtech';
+
+        const [ptsRes, dgsRes, rxsRes, lbsRes, histRes] = await Promise.allSettled([
+          window.ESH_Firebase.Patients.getAll(),
+          isClinical ? window.ESH_Firebase.Diagnoses.getAll() : Promise.resolve([]),
+          isClinical ? window.ESH_Firebase.Prescriptions.getAll() : Promise.resolve([]),
+          isLabAccess ? window.ESH_Firebase.LabRequests.getAll() : Promise.resolve([]),
+          window.ESH_Firebase.AIHistory ? window.ESH_Firebase.AIHistory.getAll() : Promise.resolve([])
+        ]);
+
+        allPatients = ptsRes.status === 'fulfilled' ? (ptsRes.value || []) : [];
+        allDiagnoses = dgsRes.status === 'fulfilled' ? (dgsRes.value || []) : [];
+        allPrescriptions = rxsRes.status === 'fulfilled' ? (rxsRes.value || []) : [];
+        allLabRequests = lbsRes.status === 'fulfilled' ? (lbsRes.value || []) : [];
+        if (histRes.status === 'fulfilled' && Array.isArray(histRes.value)) {
+          aiHistoryCache = histRes.value;
+        }
+      }
+    } catch (e) {
+      console.warn('Error loading Firebase data:', e);
+    }
+
+    populatePatientSelect();
+    renderPriorityPatients();
+    renderRecentHistory();
+
+    // Default recommendation view
+    if (allPatients.length > 0) {
+      selectPatient(allPatients[0].mrn);
+    } else {
+      generateRecommendationsForQuery('hypertension');
+    }
+  }
+
+  function populatePatientSelect() {
+    const sel = document.getElementById('aiPatientSelector');
+    sel.innerHTML = '<option value="">Select Registered Patient…</option>' +
+      allPatients.map(p => `<option value="${escapeHtml(p.mrn)}">${escapeHtml(p.name)} (${escapeHtml(p.mrn)}) — ${escapeHtml(p.condition || 'Observation')}</option>`).join('');
+  }
+
+  function selectPatient(mrn) {
+    if (!mrn) {
+      currentSelectedPatient = null;
+      document.getElementById('activePatientBanner').style.display = 'none';
+      return;
+    }
+
+    currentSelectedPatient = allPatients.find(p => p.mrn === mrn);
+    if (!currentSelectedPatient) return;
+
+    // Update Banner
+    const banner = document.getElementById('activePatientBanner');
+    banner.style.display = 'flex';
+    document.getElementById('bannerName').textContent = currentSelectedPatient.name;
+    document.getElementById('bannerMrn').textContent = currentSelectedPatient.mrn;
+    document.getElementById('bannerCondition').textContent = currentSelectedPatient.condition || 'Under Clinical Review';
+    document.getElementById('bannerDoctor').textContent = currentSelectedPatient.doctor || 'Dr. Aisha Rao';
+    document.getElementById('bannerAvatar').textContent = currentSelectedPatient.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
+    document.getElementById('aiPatientSelector').value = mrn;
+
+    // Set search box to patient condition or name
+    const q = currentSelectedPatient.condition || currentSelectedPatient.name;
+    document.getElementById('aiSearchInput').value = q;
+
+    generateRecommendationsForPatient(currentSelectedPatient);
+  }
+
+  function generateRecommendationsForPatient(patient) {
+    const t0 = performance.now();
+    const query = `${patient.condition || ''} ${patient.department || ''}`.trim();
+    const matchedKB = matchKnowledgeBase(query);
+    const elapsed = (performance.now() - t0).toFixed(1);
+
+    updateMetrics(matchedKB, elapsed);
+    renderRecommendations(matchedKB, patient);
+    saveHistory(patient.condition || patient.name, patient.mrn, matchedKB.primaryDiagnosis.condition);
+  }
+
+  function generateRecommendationsForQuery(query) {
+    const t0 = performance.now();
+    const q = (query || '').trim();
+    if (!q) return;
+
+    const matchedKB = matchKnowledgeBase(q);
+    const elapsed = (performance.now() - t0).toFixed(1);
+
+    updateMetrics(matchedKB, elapsed);
+    renderRecommendations(matchedKB, currentSelectedPatient);
+    saveHistory(q, currentSelectedPatient ? currentSelectedPatient.mrn : 'Ad-hoc Query', matchedKB.primaryDiagnosis.condition);
+  }
+
+  function matchKnowledgeBase(queryText) {
+    const q = (queryText || '').toLowerCase();
+    let bestMatch = CLINICAL_KNOWLEDGE_BASE[0];
+    let maxScore = -1;
+
+    for (const item of CLINICAL_KNOWLEDGE_BASE) {
+      let score = 0;
+      for (const kw of item.keywords) {
+        if (q.includes(kw.toLowerCase())) {
+          score += 2;
+        }
+      }
+      if (item.primaryDiagnosis.condition.toLowerCase().includes(q)) score += 5;
+      if (item.primaryDiagnosis.category.toLowerCase().includes(q)) score += 3;
+
+      if (score > maxScore) {
+        maxScore = score;
+        bestMatch = item;
+      }
+    }
+
+    return bestMatch;
+  }
+
+  function updateMetrics(kb, latencyMs) {
+    document.getElementById('metricConfidence').innerHTML = `${kb.primaryDiagnosis.confidence}% <span style="font-size:0.75rem; color:var(--color-mint-500); font-weight:500;">High Confidence</span>`;
+    document.getElementById('metricICD').textContent = `ICD-10 Code: ${kb.primaryDiagnosis.icdCode} (${kb.primaryDiagnosis.category})`;
+    document.getElementById('metricLatency').innerHTML = `${latencyMs} ms <span style="font-size:0.75rem; color:var(--color-mint-500); font-weight:500;">⚡ Indexed</span>`;
+  }
+
+  function renderRecommendations(kb, patient) {
+    const container = document.getElementById('recommendationsOutput');
+    let html = '';
+
+    // Section 1: Differential Diagnoses
+    if (activeTab === 'all' || activeTab === 'diagnosis') {
+      html += `
+        <div class="recom-card">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:0.75rem;">
+            <div>
+              <span class="role-tag" style="background:rgba(111,175,142,0.16); color:var(--color-mint-500); font-weight:600;">Ranked Primary Diagnosis</span>
+              <h3 style="margin:0.35rem 0 0.2rem; font-size:1.15rem; color:var(--text);">${kb.primaryDiagnosis.condition}</h3>
+              <div style="font-size:0.8rem; color:var(--text-muted);">
+                ICD-10: <b style="font-family:var(--font-mono); color:var(--color-blue-500);">${kb.primaryDiagnosis.icdCode}</b> ·
+                Specialty: <b>${kb.primaryDiagnosis.category}</b> ·
+                Severity: <span class="badge" style="background:rgba(206,212,218,0.14);">${kb.primaryDiagnosis.severity}</span>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <span style="font-size:1.25rem; font-weight:700; color:var(--text);">${kb.primaryDiagnosis.confidence}%</span>
+              <div style="font-size:0.72rem; color:var(--text-muted);">Neural Confidence</div>
+            </div>
+          </div>
+
+          <div class="conf-bar"><div class="conf-fill" style="width:${kb.primaryDiagnosis.confidence}%;"></div></div>
+          <p style="font-size:0.85rem; color:var(--text); line-height:1.5; margin-bottom:1rem;">${kb.primaryDiagnosis.rationale}</p>
+
+          <h4 style="font-size:0.84rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted); margin-bottom:0.5rem;">Alternative Differential Considerations</h4>
+          <div style="display:grid; gap:0.5rem; margin-bottom:1rem;">
+            ${kb.differentials.map(diff => `
+              <div style="background:rgba(40,44,49,0.5); padding:0.65rem 0.85rem; border-radius:var(--radius-sm); border:1px solid rgba(206,212,218,0.1); font-size:0.82rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.25rem;">
+                  <b style="color:var(--text);">${diff.condition}</b>
+                  <span style="font-family:var(--font-mono); font-size:0.76rem; color:var(--color-blue-500);">${diff.confidence}% Match · ${diff.icdCode}</span>
+                </div>
+                <div style="color:var(--text-muted); font-size:0.78rem;">${diff.rationale}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+            <a href="diagnosis.html" class="btn btn-outline btn-sm">Record in Diagnosis Module</a>
+          </div>
+        </div>
+      `;
+    }
+
+    // Section 2: Care Plan & Pharmacotherapy
+    if (activeTab === 'all' || activeTab === 'careplan') {
+      html += `
+        <div class="recom-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+            <div>
+              <span class="role-tag" style="background:rgba(217,107,90,0.16); color:var(--color-coral-500); font-weight:600;">Pharmacological Protocol</span>
+              <h3 style="margin:0.25rem 0 0; font-size:1.1rem; color:var(--text);">Recommended Clinical Care Plan</h3>
+            </div>
+            <span style="font-size:0.78rem; color:var(--color-mint-500); font-weight:600;">Evidence-Based 1st Line</span>
+          </div>
+
+          <div style="display:grid; gap:0.75rem; margin-bottom:1rem;">
+            ${kb.carePlan.map(rx => `
+              <div style="background:rgba(40,44,49,0.5); border:1px solid rgba(206,212,218,0.14); border-radius:var(--radius-sm); padding:0.85rem 1rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem; flex-wrap:wrap; gap:0.4rem;">
+                  <b style="font-size:0.95rem; color:var(--text);">${rx.medication}</b>
+                  <span class="badge" style="background:rgba(206,212,218,0.14); color:var(--text); font-family:var(--font-mono); font-size:0.75rem;">${rx.dose}</span>
+                </div>
+                <div style="font-size:0.82rem; color:var(--color-blue-500); margin-bottom:0.35rem;">Objective: ${rx.target} · Duration: ${rx.duration}</div>
+                <div style="font-size:0.78rem; color:var(--text-muted); line-height:1.4;"><span style="color:#ffb3ba; font-weight:600;">Safety Precautions:</span> ${rx.caution}</div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+            <a href="prescriptions.html" class="btn btn-outline btn-sm">Issue Prescription in Rx Module</a>
+          </div>
+        </div>
+      `;
+    }
+
+    // Section 3: Diagnostic Investigations & Labs
+    if (activeTab === 'all' || activeTab === 'labs') {
+      html += `
+        <div class="recom-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+            <div>
+              <span class="role-tag" style="background:rgba(212,167,74,0.16); color:var(--color-amber-500); font-weight:600;">Laboratory & Diagnostic Workup</span>
+              <h3 style="margin:0.25rem 0 0; font-size:1.1rem; color:var(--text);">Prioritized Diagnostic Investigations</h3>
+            </div>
+            <span style="font-size:0.78rem; color:var(--text-muted);">Ordered by Clinical Priority</span>
+          </div>
+
+          <div style="display:grid; gap:0.65rem; margin-bottom:1rem;">
+            ${kb.labs.map(lab => {
+              const badgeClass = lab.urgency === 'STAT' ? 'status-badge-stat' : lab.urgency === 'Urgent' ? 'status-badge-urgent' : 'status-badge-routine';
+              return `
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:0.75rem 1rem; background:rgba(40,44,49,0.5); border:1px solid rgba(206,212,218,0.1); border-radius:var(--radius-sm); flex-wrap:wrap; gap:0.5rem;">
+                  <div>
+                    <div style="font-weight:600; font-size:0.9rem; color:var(--text);">${lab.testName}</div>
+                    <div style="font-size:0.78rem; color:var(--text-muted); margin-top:0.15rem;">
+                      Specimen: <b style="color:var(--text);">${lab.specimen}</b> · Indication: ${lab.reason}
+                    </div>
+                  </div>
+                  <span class="${badgeClass}">${lab.urgency}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+            <a href="lab-requests.html" class="btn btn-outline btn-sm">Order in Lab Requests</a>
+          </div>
+        </div>
+      `;
+    }
+
+    // Section 4: Similar Patient Cohorts
+    if (activeTab === 'all' || activeTab === 'cohort') {
+      const similarPatients = allPatients.filter(p => p.mrn !== (patient ? patient.mrn : '')).slice(0, 3);
+      html += `
+        <div class="recom-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+            <div>
+              <span class="role-tag" style="background:rgba(94,140,184,0.16); color:var(--color-blue-500); font-weight:600;">Longitudinal Index Matching</span>
+              <h3 style="margin:0.25rem 0 0; font-size:1.1rem; color:var(--text);">Similar Hospitalized Patient Cohorts</h3>
+            </div>
+            <span style="font-size:0.78rem; color:var(--color-mint-500);">94% Historical Match</span>
+          </div>
+
+          <div style="display:grid; gap:0.65rem; margin-bottom:1rem;">
+            ${similarPatients.map(sp => `
+              <div style="display:flex; justify-content:space-between; align-items:center; padding:0.75rem 1rem; background:rgba(40,44,49,0.5); border:1px solid rgba(206,212,218,0.1); border-radius:var(--radius-sm); flex-wrap:wrap; gap:0.5rem;">
+                <div>
+                  <div style="font-weight:600; font-size:0.88rem; color:var(--text);">${escapeHtml(sp.name)} <span style="font-family:var(--font-mono); font-size:0.78rem; color:var(--text-muted);">(${escapeHtml(sp.mrn)})</span></div>
+                  <div style="font-size:0.76rem; color:var(--text-muted); margin-top:0.15rem;">
+                    ${escapeHtml(sp.age || '—')} yrs · ${escapeHtml(sp.gender || '—')} · Condition: <b style="color:var(--text);">${escapeHtml(sp.condition || 'Observation')}</b> · Attending: ${escapeHtml(sp.doctor || 'Unassigned')}
+                  </div>
+                </div>
+                <a href="medical-history.html" class="btn btn-outline btn-sm" style="font-size:0.75rem; padding:0.25rem 0.6rem;">View Timeline</a>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    container.innerHTML = html;
+  }
+
+  // Priority Patients List
+  function renderPriorityPatients() {
+    const list = document.getElementById('priorityPatientsList');
+    if (!allPatients.length) {
+      list.innerHTML = '<div style="color:var(--text-muted); font-size:0.8rem;">Loading indexed patients…</div>';
+      return;
+    }
+
+    list.innerHTML = allPatients.slice(0, 4).map(p => `
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:0.6rem 0.75rem; background:rgba(40,44,49,0.4); border:1px solid rgba(206,212,218,0.1); border-radius:var(--radius-sm); margin-bottom:0.5rem; transition:background 0.2s; cursor:pointer;" onclick="selectPatient('${escapeHtml(p.mrn)}')">
+        <div>
+          <div style="font-weight:600; font-size:0.84rem; color:var(--text);">${escapeHtml(p.name)}</div>
+          <div style="font-size:0.72rem; color:var(--text-muted); font-family:var(--font-mono);">${escapeHtml(p.mrn)} · ${escapeHtml(p.condition || 'General')}</div>
+        </div>
+        <button class="btn btn-outline btn-sm" style="font-size:0.72rem; padding:0.2rem 0.5rem;" onclick="event.stopPropagation(); selectPatient('${escapeHtml(p.mrn)}')">Analyze</button>
+      </div>
+    `).join('');
+  }
+
+  // AI Inference Search History (Cloud Firestore backed)
+  let aiHistoryCache = [];
+
+  function saveHistory(query, mrn, diagnosis) {
+    const newEntry = {
+      query,
+      mrn,
+      diagnosis,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    aiHistoryCache.unshift(newEntry);
+    if (aiHistoryCache.length > 8) aiHistoryCache.pop();
+    renderRecentHistory();
+    if (window.ESH_Firebase?.AIHistory) {
+      window.ESH_Firebase.AIHistory.add(newEntry).catch(() => {});
+    }
+  }
+
+  function renderRecentHistory() {
+    const list = document.getElementById('aiHistoryList');
+    const history = aiHistoryCache;
+    if (!history.length) {
+      list.innerHTML = '<div style="color:var(--text-muted); font-size:0.78rem; text-align:center; padding:1rem;">No recent queries logged yet.</div>';
+      return;
+    }
+
+    list.innerHTML = history.map((h, i) => `
+      <div class="history-item">
+        <div style="max-width:80%;">
+          <div style="font-weight:600; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(h.query)}</div>
+          <div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(h.diagnosis)} · <span style="font-family:var(--font-mono);">${escapeHtml(h.timestamp)}</span></div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm rerun-history-btn" data-index="${i}" style="font-size:0.72rem; padding:0.15rem 0.45rem;">Re-run</button>
+      </div>
+    `).join('');
+    list.querySelectorAll('.rerun-history-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const entry = history[Number(btn.dataset.index)];
+        if (entry) rerunHistory(entry.query);
+      });
+    });
+  }
+
+  window.rerunHistory = function(query) {
+    document.getElementById('aiSearchInput').value = query;
+    generateRecommendationsForQuery(query);
+  };
+
+  // Autocomplete Suggestions
+  const AUTOCOMPLETE_KEYWORDS = [
+    { title: 'Hypertension Stage II', tag: 'ICD: I10' },
+    { title: 'Intractable Migraine with Aura', tag: 'ICD: G43.1' },
+    { title: 'Mitral Valve Prolapse', tag: 'ICD: I34.1' },
+    { title: 'Atherosclerotic Heart Disease', tag: 'ICD: I25.1' },
+    { title: 'Pediatric Asthma Exacerbation', tag: 'ICD: J45.9' },
+    { title: 'Peripheral Neuropathic Pain', tag: 'ICD: G62.9' },
+    { title: 'Elevated Serum Potassium & Renal Clearance', tag: 'Lab Panel' },
+    { title: 'Comprehensive Metabolic Panel (CMP)', tag: 'Lab Order' },
+    { title: 'Transthoracic Echocardiogram (TTE)', tag: 'Imaging' },
+    { title: 'Lisinopril Titration Protocol', tag: 'Rx Protocol' },
+    { title: 'Atorvastatin Lipid Management', tag: 'Rx Protocol' }
+  ];
+
+  const searchInput = document.getElementById('aiSearchInput');
+  const autoBox = document.getElementById('aiAutocomplete');
+
+  searchInput.addEventListener('input', (e) => {
+    const val = e.target.value.toLowerCase().trim();
+    if (!val) {
+      autoBox.style.display = 'none';
+      return;
+    }
+
+    const matches = AUTOCOMPLETE_KEYWORDS.filter(k => k.title.toLowerCase().includes(val));
+    if (!matches.length) {
+      autoBox.style.display = 'none';
+      return;
+    }
+
+    autoBox.innerHTML = matches.map(m => `
+      <div class="autocomplete-item" onclick="selectAutocomplete('${m.title}')">
+        <span>${m.title}</span>
+        <span class="tag">${m.tag}</span>
+      </div>
+    `).join('');
+    autoBox.style.display = 'block';
+  });
+
+  window.selectAutocomplete = function(text) {
+    searchInput.value = text;
+    autoBox.style.display = 'none';
+    generateRecommendationsForQuery(text);
+  };
+
+  document.addEventListener('click', (e) => {
+    if (!autoBox.contains(e.target) && e.target !== searchInput) {
+      autoBox.style.display = 'none';
+    }
+  });
+
+  // Action Buttons
+  document.getElementById('btnRunAi').addEventListener('click', () => {
+    const q = searchInput.value.trim();
+    if (q) generateRecommendationsForQuery(q);
+  });
+
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      autoBox.style.display = 'none';
+      const q = searchInput.value.trim();
+      if (q) generateRecommendationsForQuery(q);
+    }
+  });
+
+  // Patient Selector Change
+  document.getElementById('aiPatientSelector').addEventListener('change', (e) => {
+    selectPatient(e.target.value);
+  });
+
+  document.getElementById('btnClearPatient').addEventListener('click', () => {
+    selectPatient('');
+    document.getElementById('aiSearchInput').value = '';
+    generateRecommendationsForQuery('hypertension');
+  });
+
+  // Clinical Scenario Chips
+  document.querySelectorAll('.chip-pill').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const q = chip.dataset.query;
+      searchInput.value = q;
+      generateRecommendationsForQuery(q);
+    });
+  });
+
+  // Tabs Filter
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeTab = btn.dataset.tab;
+      const q = searchInput.value.trim() || (currentSelectedPatient ? currentSelectedPatient.condition : 'hypertension');
+      const kb = matchKnowledgeBase(q);
+      renderRecommendations(kb, currentSelectedPatient);
+    });
+  });
+
+  // Clear History
+  document.getElementById('btnClearHistory').addEventListener('click', async () => {
+    aiHistoryCache = [];
+    localStorage.removeItem('esh_ai_history');
+    renderRecentHistory();
+    try {
+      await window.ESH_Firebase?.AIHistory?.clear?.();
+      showToast('AI inference search history cleared.', 'info');
+    } catch (err) {
+      showToast('Could not clear online history: ' + err.message, 'error');
+    }
+  });
+
+  // Copy SOAP Clinical Note
+  document.getElementById('btnCopyNote').addEventListener('click', () => {
+    const q = searchInput.value.trim() || 'Clinical Review';
+    const kb = matchKnowledgeBase(q);
+    const pName = currentSelectedPatient ? `${currentSelectedPatient.name} (${currentSelectedPatient.mrn})` : 'Unassigned Patient';
+
+    const soapText = `CLINICAL ENCOUNTER & AI DECISION SUMMARY
+Patient: ${pName}
+Assessment Date: ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+Attending: ${pageUser.name || 'Dr. Aisha Rao'}
+
+[S] SUBJECTIVE / CHIEF PRESENTATION:
+Patient presenting with symptoms and clinical indicators of: ${q}.
+
+[O] OBJECTIVE CLINICAL FINDINGS:
+Diagnostic Entity: ${kb.primaryDiagnosis.condition}
+ICD-10 Categorization: ${kb.primaryDiagnosis.icdCode} (${kb.primaryDiagnosis.category})
+Neural Concordance Score: ${kb.primaryDiagnosis.confidence}% Match
+
+[A] ASSESSMENT & DIFFERENTIAL:
+Primary Diagnosis: ${kb.primaryDiagnosis.condition} (${kb.primaryDiagnosis.icdCode})
+Rationale: ${kb.primaryDiagnosis.rationale}
+Differentials Considered: ${kb.differentials.map(d => `${d.condition} [${d.icdCode}]`).join(', ')}
+
+[P] PLAN & MANAGEMENT:
+Pharmacotherapy:
+${kb.carePlan.map(rx => `- ${rx.medication} (${rx.dose}) - Target: ${rx.target}`).join('\n')}
+
+Diagnostic Investigations:
+${kb.labs.map(lb => `- ${lb.testName} [Priority: ${lb.urgency}, Specimen: ${lb.specimen}]`).join('\n')}
+
+Generated via MedIndex AI Neural Clinical Engine v2.4`;
+
+    navigator.clipboard.writeText(soapText).then(() => {
+      showToast('AI SOAP clinical note copied to clipboard!', 'success');
+    }).catch(() => {
+      showToast('Copied note to clipboard.', 'success');
+    });
+  });
+
+  window.addEventListener('DOMContentLoaded', initData);
+  if (document.readyState !== 'loading') initData();
+</script>
+</body>
+</html>

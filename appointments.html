@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Appointments · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <h1>Appointments</h1>
+          <div class="crumb">Front Desk / Daily Schedule</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-identity">
+          <div class="avatar" id="sbAvatar">--</div>
+          <div class="who">
+            <b id="sbUserName">—</b>
+            <span id="sbUserRole">—</span>
+          </div>
+        </div>
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>Today's Appointment Schedule</h2>
+          <p>Live schedule connected to Cloud Firestore. Manage check-ins and new visits.</p>
+        </div>
+        <div class="page-header-actions" style="display:flex; align-items:center; gap:0.75rem;">
+          <div class="live-date-pill" id="liveDatePill" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.45rem 0.85rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:0.8rem; color:var(--text); box-shadow:var(--shadow-sm);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span id="aptLiveDate" style="font-weight:600;">Saturday, Oct 3, 2026</span>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnOpenBookApt">+ Book Appointment</button>
+          <button class="btn btn-outline btn-sm" id="btnSyncApts">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            Sync
+          </button>
+        </div>
+      </div>
+
+      <div data-role-only="receptionist,admin">
+        <!-- Quick KPI Strip -->
+        <section class="stat-grid" style="margin-bottom:1.5rem;">
+          <div class="stat-card">
+            <div class="row-top"><div class="icon-box blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div></div>
+            <div class="value" id="statTotalApts">--</div>
+            <div class="label">Total Booked Today</div>
+          </div>
+          <div class="stat-card">
+            <div class="row-top"><div class="icon-box mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11"/></svg></div></div>
+            <div class="value" id="statCheckedInApts">--</div>
+            <div class="label">Checked In</div>
+          </div>
+          <div class="stat-card">
+            <div class="row-top"><div class="icon-box amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div></div>
+            <div class="value" id="statScheduledApts">--</div>
+            <div class="label">Upcoming (Scheduled)</div>
+          </div>
+          <div class="stat-card">
+            <div class="row-top"><div class="icon-box coral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div></div>
+            <div class="value" id="statCompletedApts">--</div>
+            <div class="label">Completed Visits</div>
+          </div>
+        </section>
+
+        <!-- Filter Row -->
+        <div class="table-toolbar">
+          <div class="filter-row">
+            <select id="aptFilterDoctor">
+              <option value="">All Doctors</option>
+              <option value="Dr. Aisha Rao">Dr. Aisha Rao (Cardiology)</option>
+              <option value="Dr. Meera Iyer">Dr. Meera Iyer (Neurology)</option>
+              <option value="Dr. Wen Zhao">Dr. Wen Zhao (Pediatrics)</option>
+            </select>
+            <select id="aptFilterStatus">
+              <option value="">All Statuses</option>
+              <option value="Scheduled">Scheduled</option>
+              <option value="Checked-In">Checked-In</option>
+              <option value="Completed">Completed</option>
+            </select>
+            <input type="search" id="aptFilterSearch" placeholder="Search patient, MRN, appointment ID…">
+          </div>
+        </div>
+
+        <!-- Appointments Table -->
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Appt ID</th>
+                <th>Time</th>
+                <th>Patient Name</th>
+                <th>MRN</th>
+                <th>Attending Doctor</th>
+                <th>Department</th>
+                <th>Visit Type</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="aptsTableBody">
+              <tr class="empty-row"><td colspan="9">Loading appointments from Cloud Firestore…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="placeholder-panel restricted role-panel" data-role-only="doctor,labtech">
+        <div class="icon-box coral" style="width:52px;height:52px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+        <div>
+          <span class="role-tag" style="color:var(--color-coral-500); background:var(--color-coral-100);">Restricted</span>
+          <h3>Front Desk Role Required</h3>
+          <p>Scheduling appointments is managed by Receptionist and Admin staff.</p>
+          <a href="dashboard.html" class="btn btn-outline btn-sm">Back to Dashboard</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Modal: Book Appointment -->
+<div class="modal-overlay" id="bookAptModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Book New Patient Appointment</h3>
+      <button class="btn-icon" onclick="closeModal('bookAptModal')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="bookAptForm">
+      <div class="modal-body">
+        <div class="field" style="margin-bottom:.8rem;">
+          <label style="font-size:.78rem; font-weight:600; display:block; margin-bottom:.3rem;">Patient Name *</label>
+          <input type="text" id="aptPatientName" required placeholder="e.g. Eleanor Vance" style="width:100%; padding:.6rem .8rem; font-size:.84rem; background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);">
+        </div>
+        <div class="form-grid-2" style="margin-bottom:.8rem;">
+          <div class="field">
+            <label style="font-size:.78rem; font-weight:600; display:block; margin-bottom:.3rem;">MRN (optional)</label>
+            <input type="text" id="aptMRN" placeholder="e.g. MRN-10492" style="width:100%; padding:.6rem .8rem; font-size:.84rem; font-family:var(--font-mono); background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);">
+          </div>
+          <div class="field">
+            <label style="font-size:.78rem; font-weight:600; display:block; margin-bottom:.3rem;">Time Slot *</label>
+            <input type="time" id="aptTime" required value="10:00" style="width:100%; padding:.6rem .8rem; font-size:.84rem; background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);">
+          </div>
+        </div>
+        <div class="form-grid-2" style="margin-bottom:.8rem;">
+          <div class="field">
+            <label style="font-size:.78rem; font-weight:600; display:block; margin-bottom:.3rem;">Doctor *</label>
+            <select id="aptDoctor" required style="width:100%; padding:.6rem .8rem; font-size:.84rem; background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);">
+              <option value="Dr. Aisha Rao|Cardiology">Dr. Aisha Rao (Cardiology)</option>
+              <option value="Dr. Meera Iyer|Neurology">Dr. Meera Iyer (Neurology)</option>
+              <option value="Dr. Wen Zhao|Pediatrics">Dr. Wen Zhao (Pediatrics)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label style="font-size:.78rem; font-weight:600; display:block; margin-bottom:.3rem;">Appointment Type</label>
+            <input type="text" id="aptType" placeholder="Consultation / Checkup" value="Consultation" style="width:100%; padding:.6rem .8rem; font-size:.84rem; background:var(--ink-100); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);">
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('bookAptModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btnSaveApt">Book in Firestore</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const pageUser = getCurrentUser();
+  if (pageUser && !['receptionist', 'admin'].includes(pageUser.role)) {
+    location.replace('dashboard.html');
+  }
+
+  let appointmentsList = [];
+  let isLoadingAppointments = false;
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
+  async function loadAppointments() {
+    if (isLoadingAppointments) return;
+    isLoadingAppointments = true;
+    const tbody = document.getElementById('aptsTableBody');
+    try {
+      if (window.ESH_Firebase && window.ESH_Firebase.Appointments) {
+        appointmentsList = await window.ESH_Firebase.Appointments.getAll();
+      }
+      renderStats();
+      renderTable();
+    } catch (e) {
+      if (tbody) tbody.innerHTML = `<tr class="empty-row"><td colspan="9">Error loading appointments: ${escapeHtml(e.message)}</td></tr>`;
+    } finally {
+      isLoadingAppointments = false;
+    }
+  }
+
+  function renderStats() {
+    document.getElementById('statTotalApts').textContent = appointmentsList.length;
+    document.getElementById('statCheckedInApts').textContent = appointmentsList.filter(a => a.status === 'Checked-In').length;
+    document.getElementById('statScheduledApts').textContent = appointmentsList.filter(a => a.status === 'Scheduled').length;
+    document.getElementById('statCompletedApts').textContent = appointmentsList.filter(a => a.status === 'Completed').length;
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('aptsTableBody');
+    if (!tbody) return;
+
+    const doc = document.getElementById('aptFilterDoctor').value;
+    const stat = document.getElementById('aptFilterStatus').value;
+    const q = (document.getElementById('aptFilterSearch').value || '').trim().toLowerCase();
+
+    const filtered = appointmentsList.filter(a => {
+      if (doc && a.doctorName !== doc) return false;
+      if (stat && a.status !== stat) return false;
+      if (q) {
+        const text = `${a.patientName || ''} ${a.id || ''} ${a.mrn || ''} ${a.doctorName || ''}`.toLowerCase();
+        if (!text.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="9">No appointments match your filters.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(a => `
+      <tr>
+        <td><span style="font-family:var(--font-mono); font-weight:600; font-size:.78rem; color:var(--color-blue-600);">${escapeHtml(a.id)}</span></td>
+        <td><b>${escapeHtml(a.time)}</b></td>
+        <td><div style="font-weight:600;">${escapeHtml(a.patientName)}</div></td>
+        <td><span style="font-size:.75rem; color:var(--text-muted); font-family:var(--font-mono);">${escapeHtml(a.mrn || '—')}</span></td>
+        <td>${escapeHtml(a.doctorName || 'Unassigned')}</td>
+        <td>${escapeHtml(a.dept || 'General')}</td>
+        <td><span style="font-size:.8rem; color:var(--text-muted);">${escapeHtml(a.type || 'Visit')}</span></td>
+        <td>
+          <span class="badge" style="background:${a.status === 'Checked-In' ? 'var(--color-mint-100)' : a.status === 'Scheduled' ? 'var(--color-amber-100)' : 'rgba(255,255,255,.08)'}; color:${a.status === 'Checked-In' ? 'var(--color-mint-500)' : a.status === 'Scheduled' ? 'var(--color-amber-500)' : 'var(--text-muted)'}; padding:.2rem .55rem; border-radius:99px; font-size:.7rem; font-weight:600;">
+            ${escapeHtml(a.status)}
+          </span>
+        </td>
+        <td style="white-space:nowrap;">
+          ${a.status === 'Scheduled'
+            ? `<button type="button" class="btn btn-outline btn-sm" style="padding:.2rem .55rem; font-size:.74rem;" onclick="updateAptStatus('${escapeHtml(a.id)}', 'Checked-In')">Check-In</button>`
+            : a.status === 'Checked-In'
+              ? `<button type="button" class="btn btn-outline btn-sm" style="padding:.2rem .55rem; font-size:.74rem;" onclick="updateAptStatus('${escapeHtml(a.id)}', 'Completed')">Complete</button>`
+              : `<span style="font-size:.75rem; color:var(--text-muted);">✓ Done</span>`}
+          <button type="button" class="btn btn-outline btn-sm" style="padding:.2rem .5rem; font-size:.74rem; color:var(--color-coral-500); margin-left:.3rem;" title="Cancel / Delete Appointment" onclick="deleteAppointment('${escapeHtml(a.id)}')">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  window.updateAptStatus = async function (aptId, nextStatus) {
+    const item = appointmentsList.find(a => a.id === aptId);
+    if (!item) return;
+    const previousStatus = item.status;
+    item.status = nextStatus;
+    renderStats();
+    renderTable();
+
+    try {
+      await window.ESH_Firebase.Appointments.updateStatus(aptId, nextStatus);
+      showToast(`Appointment ${aptId} updated to ${nextStatus}.`, 'success');
+    } catch (err) {
+      item.status = previousStatus;
+      renderStats();
+      renderTable();
+      showToast('Could not update appointment: ' + err.message, 'error');
+    }
+  };
+  window.checkInPatient = (aptId) => window.updateAptStatus(aptId, 'Checked-In');
+
+  window.deleteAppointment = async function (aptId) {
+    if (!confirm(`Delete appointment ${aptId}?`)) return;
+    try {
+      await window.ESH_Firebase.Appointments.delete(aptId);
+      appointmentsList = appointmentsList.filter(a => a.id !== aptId && a._docId !== aptId);
+      renderStats();
+      renderTable();
+      showToast(`Appointment ${aptId} deleted.`, 'success');
+    } catch (err) {
+      showToast('Could not delete appointment: ' + err.message, 'error');
+    }
+  };
+
+  document.getElementById('btnOpenBookApt')?.addEventListener('click', () => openModal('bookAptModal'));
+
+  document.getElementById('bookAptForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btnSaveApt');
+    btn.disabled = true;
+
+    const [docName, dept] = document.getElementById('aptDoctor').value.split('|');
+    const aptData = {
+      patientName: document.getElementById('aptPatientName').value.trim(),
+      mrn: document.getElementById('aptMRN').value.trim() || ('MRN-' + Math.floor(10000 + Math.random() * 90000)),
+      time: document.getElementById('aptTime').value,
+      doctorName: docName,
+      dept: dept,
+      type: document.getElementById('aptType').value.trim() || 'Consultation',
+      date: new Date().toISOString().split('T')[0],
+      status: 'Scheduled'
+    };
+
+    try {
+      if (window.ESH_Firebase && window.ESH_Firebase.Appointments) {
+        await window.ESH_Firebase.Appointments.create(aptData);
+      }
+      showToast('Appointment successfully scheduled in Firestore!', 'success');
+      closeModal('bookAptModal');
+      document.getElementById('bookAptForm').reset();
+      await loadAppointments();
+    } catch (err) {
+      showToast('Booking failed: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('aptFilterDoctor')?.addEventListener('change', renderTable);
+  document.getElementById('aptFilterStatus')?.addEventListener('change', renderTable);
+  document.getElementById('aptFilterSearch')?.addEventListener('input', renderTable);
+  document.getElementById('btnSyncApts')?.addEventListener('click', async () => {
+    showToast('Syncing schedule…', 'info');
+    await loadAppointments();
+    showToast('Schedule synced.', 'success');
+  });
+
+  function updateAptDate() {
+    const now = new Date();
+    const str = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+    const el = document.getElementById('aptLiveDate');
+    if (el) el.textContent = str;
+  }
+  updateAptDate();
+
+  document.addEventListener('DOMContentLoaded', loadAppointments);
+  window.addEventListener('esh-firebase-state-changed', loadAppointments);
+</script>
+</body>
+</html>

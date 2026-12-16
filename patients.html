@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Patients · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="avatar" id="sbAvatar">--</div>
+        <div class="topbar-user-block">
+          <div class="topbar-doctor-header">
+            <h1 class="topbar-doctor-name" id="sbUserName">—</h1>
+            <span class="topbar-doctor-role" id="sbUserRole">—</span>
+          </div>
+          <div class="crumb topbar-page-crumb">
+            <span class="topbar-page-tag">Patients</span>
+            <span class="crumb-separator">·</span>
+            <span class="crumb-sub">Records / Patient Directory</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>Patient Directory</h2>
+          <p>Live patient records retrieved directly from Cloud Firestore backend.</p>
+        </div>
+        <div class="page-header-actions" style="display:flex; align-items:center; gap:0.75rem;">
+          <div class="live-date-pill" id="liveDatePill" style="display:inline-flex; align-items:center; gap:0.5rem; padding:0.45rem 0.85rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:0.8rem; color:var(--text); box-shadow:var(--shadow-sm);">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-blue-500);"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span id="patientLiveDate" style="font-weight:600;">Saturday, Oct 3, 2026</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnOpenAddPatientModal" onclick="openAddPatientModal()">+ Register Patient</button>
+          <button class="btn btn-outline btn-sm" id="btnRefreshPatients">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            Sync
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <section class="stat-grid" style="margin-bottom:1.5rem; grid-template-columns:repeat(5,minmax(0,1fr));" id="patientStats">
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div></div>
+          <div class="value" id="statTotalPatients">--</div>
+          <div class="label">Total Records</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box mint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div></div>
+          <div class="value" id="statActivePatients">--</div>
+          <div class="label">Active Outpatients</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div></div>
+          <div class="value" id="statObsPatients">--</div>
+          <div class="label">Under Observation</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg></div></div>
+          <div class="value" id="statAdmittedPatients">--</div>
+          <div class="label">Admitted Patients</div>
+        </div>
+        <div class="stat-card">
+          <div class="row-top"><div class="icon-box coral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg></div></div>
+          <div class="value" id="statCardioPatients">--</div>
+          <div class="label">Cardiology Patients</div>
+        </div>
+      </section>
+
+      <!-- Table Toolbar -->
+      <div class="table-toolbar">
+        <div class="filter-row">
+          <select id="pFilterDept">
+            <option value="">All Departments</option>
+            <option value="Cardiology">Cardiology</option>
+            <option value="Neurology">Neurology</option>
+            <option value="Pediatrics">Pediatrics</option>
+            <option value="Pathology">Pathology</option>
+          </select>
+          <select id="pFilterStatus">
+            <option value="">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="Under Observation">Under Observation</option>
+            <option value="Admitted">Admitted</option>
+            <option value="Discharged">Discharged</option>
+          </select>
+          <input type="search" id="pFilterSearch" placeholder="Search by name, MRN, phone, doctor…">
+        </div>
+      </div>
+
+      <!-- Patients Data Table -->
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>MRN</th>
+              <th>Patient Name</th>
+              <th>Age / Sex</th>
+              <th>Blood</th>
+              <th>Department</th>
+              <th>Attending Doctor</th>
+              <th>Condition</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="patientsTableBody">
+            <tr class="empty-row"><td colspan="9">Loading patients from Firestore backend…</td></tr>
+          </tbody>
+        </table>
+        <div class="pagination">
+          <span class="info" id="patientsPageInfo">Showing records</span>
+          <div class="pages" id="patientsPages"></div>
+        </div>
+      </div>
+      <div class="patient-context-menu" id="patientContextMenu" role="menu" aria-label="Patient actions" hidden>
+        <button type="button" role="menuitem" data-patient-action="invite">Create Patient Portal account</button>
+        <button type="button" role="menuitem" data-patient-action="invite-link">Copy portal invitation link</button>
+        <button type="button" role="menuitem" data-patient-action="revoke">Revoke portal access</button>
+        <button type="button" role="menuitem" data-patient-action="edit">Edit patient</button>
+        <button type="button" role="menuitem" data-patient-action="status">Change status</button>
+        <button type="button" role="menuitem" data-patient-action="delete">Delete patient</button>
+      </div>
+
+      <div class="placeholder-panel restricted role-panel" data-role-only="labtech" style="margin-top:1.5rem;">
+        <div class="icon-box coral" style="width:52px;height:52px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+        <div>
+          <span class="role-tag" style="color:var(--color-coral-500); background:var(--color-coral-100);">Restricted</span>
+          <h3>Not part of your role</h3>
+          <p>The full patient directory is limited to Admin, Doctor, and Receptionist accounts. Use Smart Search to find a patient for lab work instead.</p>
+          <a href="dashboard.html" class="btn btn-outline btn-sm">Back to Dashboard</a>
+        </div>
+      </div>
+    </main>
+  </div>
+<div class="modal-overlay" id="changePatientStatusModal">
+  <div class="modal-card" style="max-width:420px;">
+    <div class="modal-head">
+      <div>
+        <h3 style="font-size:1rem; margin:0;">Change Patient Status</h3>
+        <span id="changePatientStatusName" style="font-size:0.75rem; color:var(--text-muted);"></span>
+      </div>
+      <button type="button" class="btn-icon" id="btnClosePatientStatusModal" aria-label="Close modal">×</button>
+    </div>
+    <form id="changePatientStatusForm">
+      <div class="modal-body">
+        <div class="field">
+          <label for="changePatientStatusSelect">Status</label>
+          <select id="changePatientStatusSelect" required style="width:100%; padding:.6rem .75rem; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); color:var(--text);">
+            <option value="Active">Active</option>
+            <option value="Under Observation">Under Observation</option>
+            <option value="Admitted">Admitted</option>
+            <option value="Discharged">Discharged</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" id="btnCancelPatientStatus">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btnSavePatientStatus">Save Status</button>
+      </div>
+    </form>
+  </div>
+</div>
+<div class="modal-overlay" id="patientPortalModal">
+  <div class="modal-card" style="max-width:460px;">
+    <div class="modal-head">
+      <div>
+        <h3 style="font-size:1rem;margin:0;">Patient Portal Access</h3>
+        <span id="patientPortalModalSubtitle" style="font-size:.72rem;color:var(--text-muted);"></span>
+      </div>
+      <button type="button" class="btn-icon" style="width:44px;height:44px;font-size:1.35rem;line-height:1;" onclick="closePatientPortalModal()" aria-label="Close">×</button>
+    </div>
+    <form id="patientPortalForm">
+      <div class="modal-body">
+        <div style="padding:.75rem;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:1rem;font-size:.78rem;color:var(--text-muted);">
+          Create the credentials the patient will use to view health records, appointments, prescriptions, and lab results.
+        </div>
+        <div class="field">
+          <label for="patientPortalEmail">Patient email address *</label>
+          <div class="input-wrap">
+            <input class="form-control" id="patientPortalEmail" type="email" maxlength="254" autocomplete="email" required>
+          </div>
+        </div>
+        <div class="field" style="margin-top:.8rem;">
+          <label for="patientPortalPassword">Portal password *</label>
+          <div class="input-wrap">
+            <input class="form-control" id="patientPortalPassword" type="password" minlength="8" maxlength="128" placeholder="8+ chars, a-z, A-Z, 0-9, symbol" autocomplete="new-password" required>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closePatientPortalModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Create portal access</button>
+      </div>
+    </form>
+  </div>
+</div>
+<!-- Modal: Quick Register Patient -->
+<div class="modal-overlay" id="addPatientModal">
+  <div class="modal-card" style="max-width:540px;">
+    <div class="modal-head">
+      <div style="display:flex; align-items:center; gap:0.5rem;">
+        <div class="icon-box blue" style="width:34px; height:34px; border-radius:9px;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+        </div>
+        <div>
+          <h3 id="patientModalTitle" style="font-size:1rem; margin:0;">Register New Patient</h3>
+          <span id="patientModalSubtitle" style="font-size:0.72rem; color:var(--text-muted);">Save directly to Cloud Firestore database</span>
+        </div>
+      </div>
+      <button class="btn-icon" onclick="closePatientModal()" aria-label="Close modal">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="quickAddPatientForm">
+      <div class="modal-body" style="padding:1.2rem 1.4rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+          <span style="font-size:0.74rem; color:var(--text-muted); font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">Patient Demographics</span>
+          <button type="button" id="btnModalAutoFill" class="btn btn-outline btn-sm" style="padding:0.2rem 0.6rem; font-size:0.74rem;">
+            Auto-fill Sample
+          </button>
+        </div>
+
+        <div class="form-grid-2" style="margin-bottom:0.75rem;">
+          <div class="field">
+            <label for="mPatientName" style="font-size:0.78rem; font-weight:600; display:block; margin-bottom:0.3rem;">Full Name *</label>
+            <input type="text" id="mPatientName" required placeholder="e.g. Aarav Sharma" style="width:100%; padding:0.6rem 0.8rem; font-size:0.84rem; background:rgba(33, 37, 41, 0.65); border:1px solid rgba(206, 212, 218, 0.2); border-radius:var(--radius-sm); color:var(--text);">
+          </div>
+          <div class="field">
+            <label for="mPatientEmail" style="font-size:0.78rem; font-weight:600; display:block; margin-bottom:0.3rem;">Contact Email</label>
+            <input type="email" id="mPatientEmail" maxlength="254" autocomplete="email" placeholder="patient@example.com" style="width:100%; padding:0.6rem 0.8rem; font-size:0.84rem; background:rgba(33, 37, 41, 0.65); border:1px solid rgba(206, 212, 218, 0.2); border-radius:var(--radius-sm); color:var(--text);">
+          </div>
+        </div>
+
+        <div class="form-grid-2" style="margin-bottom:0.75rem;">
+          <div class="field">
+            <label style="font-size:0.78rem; font-weight:600; display:block; margin-bottom:0.3rem;">Age *</label>
+            <input type="number" id="mPatientAge" required min="0" max="130" placeholder="38" style="width:100%; padding:0.6rem 0.8rem; font-size:0.84rem; background:rgba(33, 37, 41, 0.65); border:1px solid rgba(206, 212, 218, 0.2); border-radius:var(--radius-sm); color:var(--text);">
+          </div>
+          <div class="field">
+            <label style="font-size:0.78rem; font-weight:600; display:block; margin-bottom:0.3rem;">Gender *</label>
+            <select id="mPatientGender" required style="width:100%; padding:0.6rem 0.8rem; font-size:0.84rem; background:rgba(33, 37, 41, 0.65); border:1px solid rgba(206, 212, 218, 0.2); border-radius:var(--radius-sm); color:var(--text);">
+              <option value="Male" selected>Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2" style="margin-bottom:0.75rem;">
+          <div class="field">
+            <label style="font-size:0.78rem; font-weight:600; display:block; margin-bottom:0.3rem;">Blood Group</label>
+            <select id="mPatientBlood" style="width:100%; padding:0.6rem 0.8rem; font-size:0.84rem; background:rgba(33, 37, 41, 0.65); border:1px solid rgba(206, 212, 218, 0.2); border-radius:var(--radius-sm); color:var(--text);">
+              <option value="A+">A+</option>
+              <option value="A-">A-</option>
+              <option value="B+" selected>B+</option>
+              <option value="B-">B-</option>
+              <option value="O+">O+</option>
+              <option value="O-">O-</option>
+              <option value="AB+">AB+</option>
+              <option value="AB-">AB-</option>
+            </select>
+          </div>
+          <div class="field">
+            <label style="font-size:0.78rem; font-weight:600; display:block; margin-bottom:0.3rem;">Initial Status</label>
+            <select id="mPatientStatus" style="width:100%; padding:0.6rem 0.8rem; font-size:0.84rem; background:rgba(33, 37, 41, 0.65); border:1px solid rgba(206, 212, 218, 0.2); border-radius:var(--radius-sm); color:var(--text);">
+              <option value="Active" selected>Outpatient (Active)</option>
+              <option value="Under Observation">Under Observation</option>
+              <option value="Admitted">Inpatient (Admitted)</option>
+              <option value="Discharged">Discharged</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2" style="margin-bottom:0.75rem;">
+          <div class="field">
+            <label style="font-size:0.78rem; font-weight:600; display:block; margin-bottom:0.3rem;">Mobile Phone (India +91) *</label>
+            <input type="tel" id="mPatientPhone" required placeholder="+91 98765 43210" style="width:100%; padding:0.6rem 0.8rem; font-size:0.84rem; font-family:var(--font-mono); background:rgba(33, 37, 41, 0.65); border:1px solid rgba(206, 212, 218, 0.2); border-radius:var(--radius-sm); color:var(--text);">
+          </div>
+          <div class="field">
+            <label style="font-size:0.78rem; font-weight:600; display:block; margin-bottom:0.3rem;">Emergency Contact *</label>
+            <input type="text" id="mPatientEmergency" required placeholder="Sunita Sharma (Spouse) - +91 98450 12346" style="width:100%; padding:0.6rem 0.8rem; font-size:0.84rem; background:rgba(33, 37, 41, 0.65); border:1px solid rgba(206, 212, 218, 0.2); border-radius:var(--radius-sm); color:var(--text);">
+          </div>
+        </div>
+
+        <div class="form-grid-2" style="margin-bottom:0.75rem;">
+          <div class="field">
+            <label style="font-size:0.78rem; font-weight:600; display:block; margin-bottom:0.3rem;">Department</label>
+            <select id="mPatientDept" style="width:100%; padding:0.6rem 0.8rem; font-size:0.84rem; background:rgba(33, 37, 41, 0.65); border:1px solid rgba(206, 212, 218, 0.2); border-radius:var(--radius-sm); color:var(--text);">
+              <option value="Cardiology">Cardiology</option>
+              <option value="Neurology">Neurology</option>
+              <option value="Pediatrics">Pediatrics</option>
+              <option value="General Medicine">General Medicine</option>
+              <option value="Pathology">Pathology</option>
+            </select>
+          </div>
+          <div class="field">
+            <label style="font-size:0.78rem; font-weight:600; display:block; margin-bottom:0.3rem;">Attending Doctor</label>
+            <select id="mPatientDoctor" style="width:100%; padding:0.6rem 0.8rem; font-size:0.84rem; background:rgba(33, 37, 41, 0.65); border:1px solid rgba(206, 212, 218, 0.2); border-radius:var(--radius-sm); color:var(--text);">
+              <option value="Dr. Aisha Rao">Dr. Aisha Rao (Cardiology)</option>
+              <option value="Dr. Meera Iyer">Dr. Meera Iyer (Neurology)</option>
+              <option value="Dr. Wen Zhao">Dr. Wen Zhao (Pediatrics)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label style="font-size:0.78rem; font-weight:600; display:block; margin-bottom:0.3rem;">Chief Complaint / Condition</label>
+          <input type="text" id="mPatientCondition" placeholder="e.g. Essential Hypertension Stage II" value="Essential Hypertension Stage II" style="width:100%; padding:0.6rem 0.8rem; font-size:0.84rem; background:rgba(33, 37, 41, 0.65); border:1px solid rgba(206, 212, 218, 0.2); border-radius:var(--radius-sm); color:var(--text);">
+        </div>
+      </div>
+      <div class="modal-foot" style="display:flex; justify-content:space-between; align-items:center;">
+        <a href="patient-registration.html" style="font-size:0.75rem; color:var(--color-blue-500); text-decoration:none;">Open full intake page →</a>
+        <div style="display:flex; gap:0.5rem;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="closePatientModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btnSaveModalPatient">Register Patient</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ===================== Patient Credentials Modal ===================== -->
+<div class="modal-overlay" id="patientCredsModal" style="display:none; z-index:110;">
+  <div class="modal-card" style="max-width:440px; width:92%; text-align:center;">
+    <div style="width:52px; height:52px; border-radius:50%; background:var(--color-mint-100); color:var(--color-mint-500); display:flex; align-items:center; justify-content:center; margin:0 auto 1rem;">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <h3 style="font-size:1.25rem; margin-bottom:0.35rem; color:var(--text);">Patient Intake Created!</h3>
+    <p style="font-size:0.84rem; color:var(--text-muted); margin-bottom:1.4rem;">
+      Add a verified contact email and create a one-time portal invitation from the Patient Information list. Keep the MRN for hospital records.
+    </p>
+
+    <div style="background:var(--paper); border:1px solid var(--border); border-radius:var(--radius-md); padding:1.2rem; margin-bottom:1.4rem; text-align:left;">
+      <div style="display:flex; justify-content:space-between; margin-bottom:0.75rem; border-bottom:1px dashed var(--border); padding-bottom:0.6rem;">
+        <span style="font-size:0.78rem; color:var(--text-muted);">Patient Name</span>
+        <b style="font-size:0.85rem; color:var(--text);" id="credsPatientName">—</b>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem; border-bottom:1px dashed var(--border); padding-bottom:0.6rem;">
+        <span style="font-size:0.78rem; color:var(--text-muted);">Patient ID (MRN)</span>
+        <span style="font-family:var(--font-mono); font-weight:700; font-size:1.05rem; color:var(--color-blue-500); background:rgba(94,140,184,0.12); padding:0.2rem 0.6rem; border-radius:4px;" id="credsPatientMrn">MRN-#####</span>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:0.6rem; justify-content:center;">
+      <button type="button" class="btn btn-outline btn-sm" id="btnCopyCreds">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        Copy Patient ID
+      </button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="closeModal('patientCredsModal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script src="js/password-strength.js"></script>
+<script>
+  requireAuth();
+  const patientsPageUser = getCurrentUser();
+  if (patientsPageUser && patientsPageUser.role === 'labtech') {
+    location.replace('dashboard.html');
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[character]);
+  }
+
+  let allPatients = [];
+  let currentPage = 1;
+  let editingPatientMrn = null;
+  let changingPatientStatusMrn = null;
+  const PAGE_SIZE = 8;
+
+  let isLoadingPatients = false;
+
+  async function loadPatients() {
+    if (isLoadingPatients) return;
+    isLoadingPatients = true;
+    const tbody = document.getElementById('patientsTableBody');
+    try {
+      if (window.ESH_Firebase && window.ESH_Firebase.Patients) {
+        allPatients = await window.ESH_Firebase.Patients.getAll();
+      }
+      populateDeptFilter();
+      renderStats();
+      renderTable();
+    } catch (err) {
+      if (tbody) tbody.innerHTML = `<tr class="empty-row"><td colspan="9">Failed to load patients: ${escapeHtml(err.message)}</td></tr>`;
+    } finally {
+      isLoadingPatients = false;
+    }
+  }
+
+  function populateDeptFilter() {
+    const sel = document.getElementById('pFilterDept');
+    if (!sel) return;
+    const prev = sel.value;
+    const existing = new Set(Array.from(sel.options).map(o => o.value));
+    allPatients.forEach(p => {
+      const dept = String(p.department || '').trim();
+      if (dept && !existing.has(dept)) {
+        existing.add(dept);
+        const opt = document.createElement('option');
+        opt.value = dept;
+        opt.textContent = dept;
+        sel.appendChild(opt);
+      }
+    });
+    if (existing.has(prev)) sel.value = prev;
+  }
+
+  function renderStats() {
+    document.getElementById('statTotalPatients').textContent = allPatients.length;
+    document.getElementById('statActivePatients').textContent = allPatients.filter(p => p.status === 'Active').length;
+    document.getElementById('statObsPatients').textContent = allPatients.filter(p => p.status === 'Under Observation').length;
+    document.getElementById('statAdmittedPatients').textContent = allPatients.filter(p => p.status === 'Admitted').length;
+    document.getElementById('statCardioPatients').textContent = allPatients.filter(p => (p.department || '').includes('Cardio')).length;
+  }
+
+  function getFilteredPatients() {
+    const dept = document.getElementById('pFilterDept').value;
+    const status = document.getElementById('pFilterStatus').value;
+    const q = (document.getElementById('pFilterSearch').value || '').trim().toLowerCase();
+
+    return allPatients.filter(p => {
+      if (dept && p.department !== dept) return false;
+      if (status && p.status !== status) return false;
+      if (q) {
+        const text = `${p.name || ''} ${p.mrn || ''} ${p.doctor || ''} ${p.condition || ''} ${p.phone || ''}`.toLowerCase();
+        if (!text.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('patientsTableBody');
+    const pagesEl = document.getElementById('patientsPages');
+    if (!tbody) return;
+
+    const filtered = getFilteredPatients();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    currentPage = Math.min(currentPage, totalPages);
+    const start = (currentPage - 1) * PAGE_SIZE;
+    const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+    if (!pageItems.length) {
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="9">No patient records found matching your filters.</td></tr>`;
+      document.getElementById('patientsPageInfo').textContent = 'Showing 0 records';
+      if (pagesEl) pagesEl.innerHTML = '';
+      return;
+    }
+
+    tbody.innerHTML = pageItems.map(p => {
+      const idx = allPatients.indexOf(p);
+      return `
+      <tr data-patient-index="${idx}">
+        <td><span style="font-family:var(--font-mono); font-weight:600; font-size:.78rem; padding:.2rem .45rem; background:rgba(94,140,184,.15); color:var(--color-blue-600); border-radius:4px;">${escapeHtml(p.mrn)}</span></td>
+        <td>
+          <div style="font-weight:600; color:var(--text); font-size:.86rem;">${escapeHtml(p.name)}</div>
+          <div style="font-size:.73rem; color:var(--text-muted);">${escapeHtml(p.phone || p.email || '')}</div>
+        </td>
+        <td>${escapeHtml(p.age || '—')} / ${escapeHtml(p.gender || '—')}</td>
+        <td><b style="color:var(--color-coral-500);">${escapeHtml(p.bloodGroup || '—')}</b></td>
+        <td>${escapeHtml(p.department || 'General')}</td>
+        <td>${escapeHtml(p.doctor || 'Unassigned')}</td>
+        <td><span style="font-size:.8rem; color:var(--text-muted);">${escapeHtml(p.condition || 'General Checkup')}</span></td>
+        <td>
+          <span class="badge" style="background:${p.status === 'Active' ? 'var(--color-mint-100)' : p.status === 'Under Observation' ? 'var(--color-amber-100)' : 'rgba(255,255,255,.08)'}; color:${p.status === 'Active' ? 'var(--color-mint-500)' : p.status === 'Under Observation' ? 'var(--color-amber-500)' : 'var(--text-muted)'}; padding:.2rem .55rem; border-radius:99px; font-size:.7rem; font-weight:600;">
+            ${escapeHtml(p.status || 'Active')}
+          </span>
+        </td>
+        <td>
+          <div class="row-actions">
+            <button type="button" class="edit-btn patient-edit-btn" data-index="${idx}" title="Edit Patient">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>
+            </button>
+            <button type="button" class="danger patient-delete-btn" data-index="${idx}" title="Delete Patient">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `}).join('');
+
+    document.getElementById('patientsPageInfo').textContent = `Showing ${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} of ${filtered.length} patient records`;
+
+    if (pagesEl) {
+      let html = '';
+      for (let p = 1; p <= totalPages; p++) {
+        html += `<button type="button" class="${p === currentPage ? 'current' : ''}" data-page="${p}">${p}</button>`;
+      }
+      pagesEl.innerHTML = html;
+      pagesEl.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentPage = Number(btn.dataset.page);
+          renderTable();
+        });
+      });
+    }
+
+    tbody.querySelectorAll('.patient-edit-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = allPatients[Number(btn.dataset.index)];
+        if (p) openEditPatient(p);
+      });
+    });
+    tbody.querySelectorAll('.patient-delete-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = allPatients[Number(btn.dataset.index)];
+        if (p) deletePatientRecord(p, btn);
+      });
+    });
+  }
+
+  async function deletePatientRecord(patient, triggerBtn) {
+    if (!confirm(`Delete ${patient.name} (${patient.mrn})? This action cannot be undone.`)) return;
+    if (triggerBtn) triggerBtn.disabled = true;
+    try {
+      await window.ESH_Firebase.Patients.delete(patient.mrn);
+      allPatients = allPatients.filter(item => item.mrn !== patient.mrn && item._docId !== patient._docId);
+      populateDeptFilter();
+      renderStats();
+      renderTable();
+      showToast(`Patient ${patient.name} was deleted.`, 'success');
+    } catch (err) {
+      showToast('Patient deletion failed: ' + err.message, 'error');
+    } finally {
+      if (triggerBtn && triggerBtn.isConnected) triggerBtn.disabled = false;
+    }
+  }
+
+  function closePatientContextMenu() {
+    const menu = document.getElementById('patientContextMenu');
+    if (menu) menu.hidden = true;
+  }
+
+  function openPatientContextMenu(event) {
+    const row = event.target.closest('tr[data-patient-index]');
+    if (!row) {
+      closePatientContextMenu();
+      return;
+    }
+
+    event.preventDefault();
+    const menu = document.getElementById('patientContextMenu');
+    menu.hidden = false;
+    menu.dataset.patientIndex = row.dataset.patientIndex;
+    const patient = allPatients[Number(row.dataset.patientIndex)];
+    const revokeAction = menu.querySelector('[data-patient-action="revoke"]');
+    if (revokeAction) revokeAction.hidden = patientsPageUser?.role !== 'admin' || !patient?.portalUid;
+    menu.style.left = `${Math.max(8, Math.min(event.clientX, window.innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(event.clientY, window.innerHeight - menu.offsetHeight - 8))}px`;
+  }
+
+  function openAddPatientModal() {
+    editingPatientMrn = null;
+    document.getElementById('quickAddPatientForm').reset();
+    document.querySelectorAll('#mPatientGender option[data-edit-value], #mPatientStatus option[data-edit-value], #mPatientDept option[data-edit-value], #mPatientDoctor option[data-edit-value]').forEach(option => option.remove());
+    document.getElementById('patientModalTitle').textContent = 'Register New Patient';
+    document.getElementById('patientModalSubtitle').textContent = 'Save directly to Cloud Firestore database';
+    document.getElementById('btnModalAutoFill').style.display = '';
+    document.getElementById('mPatientEmergency').required = true;
+    document.getElementById('btnSaveModalPatient').textContent = 'Register Patient';
+    openModal('addPatientModal');
+  }
+
+  function closePatientModal() {
+    closeModal('addPatientModal');
+    editingPatientMrn = null;
+    document.getElementById('mPatientEmergency').required = true;
+  }
+
+  function openEditPatient(patient) {
+    editingPatientMrn = patient.mrn;
+    document.querySelectorAll('#mPatientGender option[data-edit-value], #mPatientStatus option[data-edit-value], #mPatientDept option[data-edit-value], #mPatientDoctor option[data-edit-value]').forEach(option => option.remove());
+    document.getElementById('patientModalTitle').textContent = 'Edit Patient';
+    document.getElementById('patientModalSubtitle').textContent = `Update record for ${patient.name} (${patient.mrn})`;
+    document.getElementById('btnModalAutoFill').style.display = 'none';
+    document.getElementById('mPatientName').value = patient.name || '';
+    document.getElementById('mPatientEmail').value = patient.email || '';
+    document.getElementById('mPatientAge').value = patient.age ?? '';
+    setPatientEditSelect('mPatientGender', patient.gender || 'Male');
+    document.getElementById('mPatientBlood').value = patient.bloodGroup || 'B+';
+    setPatientEditSelect('mPatientStatus', patient.status || 'Active');
+    document.getElementById('mPatientPhone').value = patient.phone || '';
+    document.getElementById('mPatientEmergency').value = patient.emergencyContact || '';
+    document.getElementById('mPatientEmergency').required = Boolean(patient.emergencyContact);
+    setPatientEditSelect('mPatientDept', patient.department || '');
+    setPatientEditSelect('mPatientDoctor', patient.doctor || '');
+    document.getElementById('mPatientCondition').value = patient.condition || '';
+    document.getElementById('btnSaveModalPatient').textContent = 'Save Changes';
+    openModal('addPatientModal');
+  }
+
+  function openChangePatientStatus(patient) {
+    changingPatientStatusMrn = patient.mrn;
+    document.getElementById('changePatientStatusName').textContent = `${patient.name} (${patient.mrn})`;
+    setPatientEditSelect('changePatientStatusSelect', patient.status || 'Active');
+    openModal('changePatientStatusModal');
+  }
+
+  let patientPortalMrn = '';
+
+  const portalPwdMeter = window.ESH_PasswordPolicy?.attachMeter('patientPortalPassword') || null;
+
+  function openPatientPortalModal(patient) {
+    patientPortalMrn = patient.mrn;
+    document.getElementById('patientPortalForm').reset();
+    portalPwdMeter?.refresh();
+    document.getElementById('patientPortalModalSubtitle').textContent = `${patient.name || 'Patient'} · ${patient.mrn}`;
+    document.getElementById('patientPortalEmail').value = patient.email || '';
+    openModal('patientPortalModal');
+    setTimeout(() => document.getElementById('patientPortalEmail').focus(), 50);
+  }
+
+  function closePatientPortalModal() {
+    closeModal('patientPortalModal');
+    patientPortalMrn = '';
+  }
+
+  document.getElementById('patientPortalForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const email = document.getElementById('patientPortalEmail').value.trim().toLowerCase();
+    const password = document.getElementById('patientPortalPassword').value;
+    if (!patientPortalMrn || !email) {
+      showToast('Enter a valid email address.', 'error');
+      return;
+    }
+    const pwdCheck = window.ESH_PasswordPolicy?.check(password);
+    if (pwdCheck && !pwdCheck.valid) {
+      showToast(pwdCheck.message, 'error');
+      return;
+    }
+    if (!pwdCheck && password.length < 8) {
+      showToast('Enter a password of at least 8 characters.', 'error');
+      return;
+    }
+    const submit = event.currentTarget.querySelector('[type="submit"]');
+    submit.disabled = true;
+    submit.textContent = 'Creating…';
+    try {
+      await window.ESH_Firebase.provisionPatientPortal(patientPortalMrn, email, password);
+      allPatients = allPatients.map(patient => patient.mrn === patientPortalMrn
+        ? { ...patient, email, portalAccess: 'active' }
+        : patient);
+      closePatientPortalModal();
+      renderTable();
+      showToast(`Patient Portal created for ${email}.`, 'success');
+    } catch (error) {
+      showToast(error.message || 'Could not create Patient Portal access.', 'error');
+    } finally {
+      submit.disabled = false;
+      submit.textContent = 'Create portal access';
+    }
+  });
+
+  function closeChangePatientStatusModal() {
+    closeModal('changePatientStatusModal');
+    changingPatientStatusMrn = null;
+    document.querySelectorAll('#changePatientStatusSelect option[data-edit-value]').forEach(option => option.remove());
+  }
+
+  function setPatientEditSelect(id, value) {
+    const select = document.getElementById(id);
+    if (!Array.from(select.options).some(option => option.value === value)) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = value || 'Not specified';
+      option.dataset.editValue = 'true';
+      select.append(option);
+    }
+    select.value = value;
+  }
+
+  document.getElementById('patientsTableBody')?.addEventListener('contextmenu', openPatientContextMenu);
+  document.getElementById('patientContextMenu')?.addEventListener('click', async (event) => {
+    const action = event.target.closest('[data-patient-action]')?.dataset.patientAction;
+    const menu = document.getElementById('patientContextMenu');
+    const patient = allPatients[Number(menu.dataset.patientIndex)];
+    closePatientContextMenu();
+    if (!patient) return;
+
+    if (action === 'invite') {
+      openPatientPortalModal(patient);
+    } else if (action === 'invite-link') {
+      try {
+        const res = await window.ESH_Firebase.createPatientInvitation(patient.mrn);
+        const inviteUrl = new URL('patient-portal.html', location.origin);
+        inviteUrl.searchParams.set('invite', res.token);
+        await navigator.clipboard.writeText(inviteUrl.href).catch(() => {});
+        showToast(`Portal invitation link copied for ${patient.name} (expires in 24h).`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Add a valid email to this patient record first.', 'error');
+      }
+    } else if (action === 'revoke') {
+      if (patientsPageUser?.role !== 'admin') return;
+      if (!confirm(`Revoke Patient Portal access for ${patient.name} (${patient.mrn})? The patient will need a new invitation to sign in again.`)) return;
+      try {
+        await window.ESH_Firebase.revokePatientPortal(patient.mrn);
+        allPatients = allPatients.map(item => item.mrn === patient.mrn
+          ? Object.assign({}, item, { portalUid: null, portalAccess: 'disabled' })
+          : item);
+        showToast(`Patient Portal access revoked for ${patient.name}.`, 'success');
+      } catch (err) {
+        showToast('Could not revoke patient portal access: ' + err.message, 'error');
+      }
+    } else if (action === 'edit') {
+      openEditPatient(patient);
+    } else if (action === 'status') {
+      openChangePatientStatus(patient);
+    } else if (action === 'delete') {
+      await deletePatientRecord(patient);
+    }
+  });
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('#patientContextMenu')) closePatientContextMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      closePatientContextMenu();
+      closeChangePatientStatusModal();
+    }
+  });
+  window.addEventListener('scroll', closePatientContextMenu, true);
+
+  document.getElementById('btnClosePatientStatusModal')?.addEventListener('click', closeChangePatientStatusModal);
+  document.getElementById('btnCancelPatientStatus')?.addEventListener('click', closeChangePatientStatusModal);
+  document.getElementById('changePatientStatusForm')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!changingPatientStatusMrn) return;
+
+    const mrn = changingPatientStatusMrn;
+    const button = document.getElementById('btnSavePatientStatus');
+    const status = document.getElementById('changePatientStatusSelect').value;
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    try {
+      const updatedPatient = await window.ESH_Firebase.Patients.update(mrn, { status });
+      allPatients = allPatients.map(patient => patient.mrn === mrn ? updatedPatient : patient);
+      renderStats();
+      renderTable();
+      closeChangePatientStatusModal();
+      showToast(`Status updated to ${status} for ${updatedPatient.name}.`, 'success');
+    } catch (err) {
+      showToast('Patient status update failed: ' + err.message, 'error');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Save Status';
+    }
+  });
+
+  document.getElementById('pFilterDept')?.addEventListener('change', () => { currentPage = 1; renderTable(); });
+  document.getElementById('pFilterStatus')?.addEventListener('change', () => { currentPage = 1; renderTable(); });
+  document.getElementById('pFilterSearch')?.addEventListener('input', () => { currentPage = 1; renderTable(); });
+  document.getElementById('btnRefreshPatients')?.addEventListener('click', async () => {
+    showToast('Syncing with Cloud Firestore…', 'info');
+    await loadPatients();
+    showToast('Patients synced successfully.', 'success');
+  });
+
+  // Auto-format Indian phone number for quick register modal
+  const mPhoneInput = document.getElementById('mPatientPhone');
+  if (mPhoneInput) {
+    mPhoneInput.addEventListener('input', (e) => {
+      let val = e.target.value;
+      let digits = val.replace(/\D/g, '');
+      if (digits.startsWith('91') && digits.length > 2) {
+        digits = digits.slice(2);
+      }
+      digits = digits.slice(0, 10);
+      if (digits.length === 0) {
+        e.target.value = val.startsWith('+') ? '+91 ' : '';
+      } else if (digits.length <= 5) {
+        e.target.value = '+91 ' + digits;
+      } else {
+        e.target.value = '+91 ' + digits.slice(0, 5) + ' ' + digits.slice(5);
+      }
+    });
+    mPhoneInput.addEventListener('focus', (e) => {
+      if (!e.target.value) e.target.value = '+91 ';
+    });
+    mPhoneInput.addEventListener('blur', (e) => {
+      if (e.target.value === '+91 ') e.target.value = '';
+    });
+  }
+
+  // Auto-fill sample patient inside modal
+  document.getElementById('btnModalAutoFill')?.addEventListener('click', () => {
+    const samples = [
+      { name: 'Aarav Sharma', age: 34, gender: 'Male', blood: 'B+', phone: '+91 98450 12345', emergency: 'Sunita Sharma (Spouse) - +91 98450 12346', dept: 'Cardiology', doctor: 'Dr. Aisha Rao', condition: 'Essential Hypertension Stage II', status: 'Active' },
+      { name: 'Pooja Patel', age: 28, gender: 'Female', blood: 'A+', phone: '+91 97413 90211', emergency: 'Rajesh Patel (Father) - +91 97413 90212', dept: 'Neurology', doctor: 'Dr. Meera Iyer', condition: 'Recurrent Migraine with Aura', status: 'Under Observation' },
+      { name: 'Rohan Deshmukh', age: 8, gender: 'Male', blood: 'O+', phone: '+91 99002 34188', emergency: 'Anand Deshmukh (Father) - +91 99002 34189', dept: 'Pediatrics', doctor: 'Dr. Wen Zhao', condition: 'Pediatric Wheezing & Bronchitis', status: 'Active' }
+    ];
+    const s = samples[Math.floor(Math.random() * samples.length)];
+    document.getElementById('mPatientName').value = s.name;
+    document.getElementById('mPatientAge').value = s.age;
+    document.getElementById('mPatientGender').value = s.gender;
+    document.getElementById('mPatientBlood').value = s.blood;
+    document.getElementById('mPatientPhone').value = s.phone;
+    document.getElementById('mPatientEmergency').value = s.emergency;
+    document.getElementById('mPatientDept').value = s.dept;
+    document.getElementById('mPatientDoctor').value = s.doctor;
+    document.getElementById('mPatientCondition').value = s.condition;
+    document.getElementById('mPatientStatus').value = s.status;
+    showToast('Auto-filled sample patient data.', 'info');
+  });
+
+  // Pre-select doctor if doctor role is logged in
+  if (patientsPageUser && patientsPageUser.role === 'doctor' && patientsPageUser.name) {
+    const docSelect = document.getElementById('mPatientDoctor');
+    if (docSelect) {
+      for (let opt of docSelect.options) {
+        if (opt.value.includes(patientsPageUser.name)) {
+          docSelect.value = opt.value;
+          break;
+        }
+      }
+    }
+  }
+
+  // Handle Quick Register Form Submit
+  document.getElementById('quickAddPatientForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btnSaveModalPatient');
+    btn.disabled = true;
+    const isEditing = Boolean(editingPatientMrn);
+    btn.textContent = isEditing ? 'Saving…' : 'Registering…';
+
+    const patientData = {
+      name: document.getElementById('mPatientName').value.trim(),
+      age: Number(document.getElementById('mPatientAge').value),
+      gender: document.getElementById('mPatientGender').value,
+      email: document.getElementById('mPatientEmail').value.trim().toLowerCase(),
+      bloodGroup: document.getElementById('mPatientBlood').value,
+      status: document.getElementById('mPatientStatus').value,
+      phone: document.getElementById('mPatientPhone').value.trim(),
+      emergencyContact: document.getElementById('mPatientEmergency').value.trim(),
+      department: document.getElementById('mPatientDept').value,
+      doctor: document.getElementById('mPatientDoctor').value,
+      condition: document.getElementById('mPatientCondition').value.trim() || 'General Observation',
+    };
+
+    try {
+      let savedPatient;
+      if (isEditing) {
+        savedPatient = await window.ESH_Firebase.Patients.update(editingPatientMrn, patientData);
+        allPatients = allPatients.map(patient => patient.mrn === editingPatientMrn ? savedPatient : patient);
+        renderStats();
+        renderTable();
+        closePatientModal();
+        document.getElementById('quickAddPatientForm').reset();
+        showToast(`Patient record updated: ${savedPatient.name} (${savedPatient.mrn})`, 'success');
+      } else {
+        patientData.admissionDate = new Date().toISOString().split('T')[0];
+        savedPatient = window.ESH_Firebase?.Patients
+          ? await window.ESH_Firebase.Patients.create(patientData)
+          : { mrn: 'MRN-' + Math.floor(10000 + Math.random() * 90000), ...patientData };
+
+        allPatients.unshift(savedPatient);
+        renderStats();
+        renderTable();
+        closePatientModal();
+        document.getElementById('quickAddPatientForm').reset();
+        showToast(`Patient registered: ${savedPatient.name} (${savedPatient.mrn})`, 'success');
+
+        document.getElementById('credsPatientName').textContent = savedPatient.name;
+        document.getElementById('credsPatientMrn').textContent = savedPatient.mrn;
+        const copyBtn = document.getElementById('btnCopyCreds');
+        if (copyBtn) {
+          copyBtn.onclick = () => {
+            navigator.clipboard.writeText(savedPatient.mrn).then(() => {
+              showToast('Patient ID copied to clipboard.', 'success');
+            }).catch(() => {
+              showToast(`Patient ID: ${savedPatient.mrn}`, 'info');
+            });
+          };
+        }
+
+        openModal('patientCredsModal');
+      }
+    } catch (err) {
+      showToast((isEditing ? 'Patient update failed: ' : 'Registration failed: ') + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = editingPatientMrn ? 'Save Changes' : 'Register Patient';
+    }
+  });
+
+  function updatePatientDate() {
+    const now = new Date();
+    const str = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' });
+    const el = document.getElementById('patientLiveDate');
+    if (el) el.textContent = str;
+  }
+  updatePatientDate();
+
+  document.addEventListener('DOMContentLoaded', loadPatients);
+  window.addEventListener('esh-firebase-state-changed', loadPatients);
+</script>
+</body>
+</html>

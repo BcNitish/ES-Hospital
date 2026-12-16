@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analytics · MedIndex</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+<link rel="stylesheet" href="css/responsive.css">
+</head>
+<body>
+
+<div class="app-shell no-sidebar">
+  <!-- ===================== Main column ===================== -->
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div>
+          <h1>Analytics</h1>
+          <div class="crumb">Performance / Analytics</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <div class="topbar-identity">
+          <div class="avatar" id="sbAvatar">--</div>
+          <div class="who">
+            <b id="sbUserName">—</b>
+            <span id="sbUserRole">—</span>
+          </div>
+        </div>
+        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-header">
+        <div>
+          <h2>Analytics</h2>
+          <p>Live Cloud Firestore trends across patient census, department capacity, and clinical activity.</p>
+        </div>
+        <div class="page-header-actions" data-role-only="admin,doctor">
+          <button type="button" class="btn btn-outline btn-sm" id="btnRefreshAnalytics">Sync Live Metrics</button>
+        </div>
+      </div>
+
+      <div data-role-only="admin" id="adminAnalyticsContainer">
+        <div class="placeholder-panel"><p>Loading live system analytics from Cloud Firestore…</p></div>
+      </div>
+      <div data-role-only="doctor" id="doctorAnalyticsContainer">
+        <div class="placeholder-panel"><p>Loading live clinical analytics from Cloud Firestore…</p></div>
+      </div>
+      <div class="placeholder-panel restricted role-panel" data-role-only="receptionist,labtech">
+        <div class="icon-box coral" style="width:52px;height:52px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+        <div>
+          <span class="role-tag" style="color:var(--color-coral-500); background:var(--color-coral-100);">Restricted</span>
+          <h3>Not part of your role</h3>
+          <p>Analytics is scoped to clinical and admin roles. Head back to your dashboard for the numbers relevant to your day-to-day.</p>
+          <a href="dashboard.html" class="btn btn-outline btn-sm">Back to Dashboard</a>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<div class="toast-stack"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/firebase-service.js"></script>
+<script src="js/app.js"></script>
+<script>
+  requireAuth();
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[char]);
+
+  function breakdownPanel(title, subtitle, rows, total) {
+    const safeTotal = Math.max(1, total);
+    return `
+      <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:1.25rem;">
+        <h3 style="margin:0 0 .25rem; font-size:1rem;">${escapeHtml(title)}</h3>
+        <p style="font-size:.78rem; color:var(--text-muted); margin-bottom:1rem;">${escapeHtml(subtitle)}</p>
+        ${rows.map(([label, val, color]) => `
+          <div style="margin-bottom:.75rem;">
+            <div style="display:flex; justify-content:space-between; font-size:.82rem; margin-bottom:.25rem;">
+              <span>${escapeHtml(label)}</span>
+              <b>${val}</b>
+            </div>
+            <div style="height:7px; background:rgba(128,128,128,.16); border-radius:99px; overflow:hidden;">
+              <div style="height:100%; width:${Math.min(100, Math.round((val / safeTotal) * 100))}%; background:${color}; border-radius:99px;"></div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  async function loadLiveAnalytics() {
+    const user = getCurrentUser();
+    if (!user || !['admin', 'doctor'].includes(user.role)) return;
+    const targetId = user.role === 'admin' ? 'adminAnalyticsContainer' : 'doctorAnalyticsContainer';
+    const target = document.getElementById(targetId);
+    if (!target) return;
+
+    const t0 = performance.now();
+    try {
+      await window.ESH_Firebase.ensureReady();
+      if (user.role === 'admin') {
+        const [patients, staff, depts, apts] = await Promise.all([
+          window.ESH_Firebase.Patients.getAll(),
+          window.ESH_Firebase.Staff.getAll(),
+          window.ESH_Firebase.Departments.getAll(),
+          window.ESH_Firebase.Appointments.getAll()
+        ]);
+        const ms = Math.round(performance.now() - t0);
+        const activeStaff = staff.filter(s => s.status === 'active').length;
+        target.innerHTML = `
+          <section class="stat-grid" style="margin-bottom:1.5rem;">
+            <div class="stat-card"><div class="value">${patients.length}</div><div class="label">Total Patient Records</div></div>
+            <div class="stat-card"><div class="value">${staff.length}</div><div class="label">Staff (${activeStaff} Active)</div></div>
+            <div class="stat-card"><div class="value">${depts.length}</div><div class="label">Departments</div></div>
+            <div class="stat-card"><div class="value">${ms} ms</div><div class="label">Live Query Latency</div></div>
+          </section>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:1.25rem;">
+            ${breakdownPanel('Patient Status Breakdown', 'Across all Cloud Firestore patient records', [
+              ['Active', patients.filter(p => p.status === 'Active').length, 'var(--color-mint-500)'],
+              ['Under Observation', patients.filter(p => p.status === 'Under Observation').length, 'var(--color-amber-500)'],
+              ['Admitted', patients.filter(p => p.status === 'Admitted').length, 'var(--color-blue-500)'],
+              ['Discharged', patients.filter(p => p.status === 'Discharged').length, 'var(--color-coral-500)']
+            ], patients.length)}
+            ${breakdownPanel('Staff Distribution by Role', `Appointments logged: ${apts.length}`, [
+              ['Admins', staff.filter(s => s.role === 'admin').length, 'var(--color-coral-500)'],
+              ['Doctors', staff.filter(s => s.role === 'doctor').length, 'var(--color-blue-500)'],
+              ['Receptionists', staff.filter(s => s.role === 'receptionist').length, 'var(--color-amber-500)'],
+              ['Lab Technicians', staff.filter(s => s.role === 'labtech').length, 'var(--color-mint-500)']
+            ], staff.length)}
+          </div>
+        `;
+      } else {
+        const [patients, diags, rxs, labs] = await Promise.all([
+          window.ESH_Firebase.Patients.getAll(),
+          window.ESH_Firebase.Diagnoses.getAll(),
+          window.ESH_Firebase.Prescriptions.getAll(),
+          window.ESH_Firebase.LabRequests.getAll()
+        ]);
+        const ms = Math.round(performance.now() - t0);
+        target.innerHTML = `
+          <section class="stat-grid" style="margin-bottom:1.5rem;">
+            <div class="stat-card"><div class="value">${patients.length}</div><div class="label">Patient Records</div></div>
+            <div class="stat-card"><div class="value">${diags.length}</div><div class="label">Clinical Diagnoses</div></div>
+            <div class="stat-card"><div class="value">${rxs.filter(r => r.status === 'Active').length}</div><div class="label">Active Prescriptions</div></div>
+            <div class="stat-card"><div class="value">${ms} ms</div><div class="label">Live Query Latency</div></div>
+          </section>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:1.25rem;">
+            ${breakdownPanel('Clinical Case Severity', `Total diagnoses: ${diags.length}`, [
+              ['Severe / Acute', diags.filter(d => d.severity === 'Severe' || d.severity === 'Acute').length, 'var(--color-coral-500)'],
+              ['Moderate', diags.filter(d => d.severity === 'Moderate').length, 'var(--color-amber-500)'],
+              ['Mild', diags.filter(d => d.severity === 'Mild').length, 'var(--color-mint-500)']
+            ], diags.length)}
+            ${breakdownPanel('Laboratory Orders Status', `Total lab requisitions: ${labs.length}`, [
+              ['Completed', labs.filter(l => l.status === 'Completed').length, 'var(--color-mint-500)'],
+              ['In Analysis / Sample Collected', labs.filter(l => l.status === 'In Analysis' || l.status === 'Sample Collected').length, 'var(--color-blue-500)'],
+              ['Ordered / Pending', labs.filter(l => l.status === 'Ordered').length, 'var(--color-amber-500)']
+            ], labs.length)}
+          </div>
+        `;
+      }
+    } catch (err) {
+      target.innerHTML = `<div class="placeholder-panel"><p>Could not load analytics: ${escapeHtml(err.message)}</p></div>`;
+    }
+  }
+
+  document.getElementById('btnRefreshAnalytics')?.addEventListener('click', async () => {
+    await loadLiveAnalytics();
+    showToast('Analytics synced with Cloud Firestore.', 'success');
+  });
+  document.addEventListener('DOMContentLoaded', loadLiveAnalytics);
+  window.addEventListener('esh-firebase-auth-changed', (e) => {
+    if (e.detail && e.detail.user) loadLiveAnalytics();
+  });
+</script>
+</body>
+</html>

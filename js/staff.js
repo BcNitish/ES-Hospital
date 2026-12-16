@@ -8,11 +8,25 @@
   const STORAGE_KEY = 'hps-staff';
   const PAGE_SIZE = 8;
 
-  const ROLE_LABEL = { admin: 'Admin', doctor: 'Doctor', receptionist: 'Receptionist', labtech: 'Lab Technician' };
+  const ROLE_LABEL = {
+    admin: 'Admin',
+    doctor: 'Doctor',
+    receptionist: 'Receptionist',
+    labtech: 'Lab Technician'
+  };
   const APPROVABLE_ROLES = ['admin', 'doctor', 'receptionist', 'labtech'];
-  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  })[character]);
+  const escapeHtml = (value) =>
+    String(value ?? '').replace(
+      /[&<>"']/g,
+      (character) =>
+        ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        })[character]
+    );
 
   function saveStaff(list) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
@@ -53,13 +67,35 @@
     });
 
     const cards = [
-      { key: 'admin', label: 'Admins', icon: 'coral', svg: '<path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/>' },
-      { key: 'doctor', label: 'Doctors', icon: 'blue', svg: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>' },
-      { key: 'receptionist', label: 'Receptionists', icon: 'amber', svg: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/>' },
-      { key: 'labtech', label: 'Lab Technicians', icon: 'mint', svg: '<path d="M9 2v6l-6 10a2 2 0 0 0 2 3h14a2 2 0 0 0 2-3l-6-10V2"/><line x1="8" y1="2" x2="16" y2="2"/>' },
+      {
+        key: 'admin',
+        label: 'Admins',
+        icon: 'coral',
+        svg: '<path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/>'
+      },
+      {
+        key: 'doctor',
+        label: 'Doctors',
+        icon: 'blue',
+        svg: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'
+      },
+      {
+        key: 'receptionist',
+        label: 'Receptionists',
+        icon: 'amber',
+        svg: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/>'
+      },
+      {
+        key: 'labtech',
+        label: 'Lab Technicians',
+        icon: 'mint',
+        svg: '<path d="M9 2v6l-6 10a2 2 0 0 0 2 3h14a2 2 0 0 0 2-3l-6-10V2"/><line x1="8" y1="2" x2="16" y2="2"/>'
+      }
     ];
 
-    el.innerHTML = cards.map((c, i) => `
+    el.innerHTML = cards
+      .map(
+        (c, i) => `
       <div class="stat-card" style="animation-delay:${(i * 0.06).toFixed(2)}s">
         <div class="row-top">
           <div class="icon-box ${c.icon}">
@@ -69,13 +105,21 @@
         <div class="value">${counts[c.key]}</div>
         <div class="label">${c.label}${inactiveCounts[c.key] ? ` · ${inactiveCounts[c.key]} inactive` : ''}</div>
       </div>
-    `).join('');
+    `
+      )
+      .join('');
   }
 
   /* ---------------- Table ---------------- */
 
   function initials(name) {
-    return name.replace(/^Dr\.\s*/i, '').split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+    return name
+      .replace(/^Dr\.\s*/i, '')
+      .split(' ')
+      .map((p) => p[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
   }
 
   function getFiltered() {
@@ -106,11 +150,12 @@
     if (!pageItems.length) {
       body.innerHTML = `<tr class="empty-row"><td colspan="7">No staff members match these filters.</td></tr>`;
     } else {
-      body.innerHTML = pageItems.map((s) => {
-        const id = String(s.id || s.staffId || s._docId || '');
-        const role = Object.hasOwn(ROLE_LABEL, s.role) ? s.role : '';
-        const status = ['active', 'inactive', 'pending'].includes(s.status) ? s.status : 'inactive';
-        return `
+      body.innerHTML = pageItems
+        .map((s) => {
+          const id = String(s.id || s.staffId || s._docId || '');
+          const role = Object.hasOwn(ROLE_LABEL, s.role) ? s.role : '';
+          const status = ['active', 'inactive', 'pending'].includes(s.status) ? s.status : 'inactive';
+          return `
         <tr>
           <td class="staff-id">${escapeHtml(id)}</td>
           <td>
@@ -134,7 +179,9 @@
             </div>
           </td>
         </tr>
-      `}).join('');
+      `;
+        })
+        .join('');
     }
 
     const infoEl = document.getElementById('staffPageInfo');
@@ -152,12 +199,19 @@
       }
       pagesEl.innerHTML = html;
       pagesEl.querySelectorAll('button').forEach((btn) => {
-        btn.addEventListener('click', () => { currentPage = Number(btn.dataset.page); renderTable(); });
+        btn.addEventListener('click', () => {
+          currentPage = Number(btn.dataset.page);
+          renderTable();
+        });
       });
     }
 
-    body.querySelectorAll('.edit-btn').forEach((btn) => btn.addEventListener('click', () => openEdit(btn.dataset.id)));
-    body.querySelectorAll('.delete-btn').forEach((btn) => btn.addEventListener('click', () => removeStaff(btn.dataset.id, btn)));
+    body
+      .querySelectorAll('.edit-btn')
+      .forEach((btn) => btn.addEventListener('click', () => openEdit(btn.dataset.id)));
+    body
+      .querySelectorAll('.delete-btn')
+      .forEach((btn) => btn.addEventListener('click', () => removeStaff(btn.dataset.id, btn)));
   }
 
   function refreshAll() {
@@ -179,7 +233,9 @@
         message.textContent = '';
         return;
       }
-      body.innerHTML = requests.map((request) => `
+      body.innerHTML = requests
+        .map(
+          (request) => `
         <tr>
           <td>${escapeHtml(request.name)}</td>
           <td>${escapeHtml(request.email)}</td>
@@ -197,13 +253,17 @@
             <button class="btn btn-outline btn-sm reject-staff-btn" data-uid="${escapeHtml(request.uid)}">Reject</button>
           </td>
         </tr>
-      `).join('');
+      `
+        )
+        .join('');
       message.textContent = requests.length
         ? 'Admin approval will activate the account, assign a staff ID, and grant hospital access.'
         : '';
       body.querySelectorAll('.approve-staff-btn').forEach((button) => {
         button.addEventListener('click', async () => {
-          const roleSelect = body.querySelector(`.pending-role[data-uid="${CSS.escape(button.dataset.uid)}"]`);
+          const roleSelect = body.querySelector(
+            `.pending-role[data-uid="${CSS.escape(button.dataset.uid)}"]`
+          );
           const selectedRole = roleSelect ? roleSelect.value : 'doctor';
           button.disabled = true;
           button.textContent = 'Approving…';
@@ -211,7 +271,10 @@
             await window.ESH_Firebase.approveStaff(button.dataset.uid, selectedRole);
             await loadPendingStaff();
             await syncStaffWithFirestore();
-            showToast(`Staff registration approved as ${ROLE_LABEL[selectedRole] || selectedRole}.`, 'success');
+            showToast(
+              `Staff registration approved as ${ROLE_LABEL[selectedRole] || selectedRole}.`,
+              'success'
+            );
           } catch (err) {
             message.textContent = err.message || 'Could not approve this registration.';
             button.disabled = false;
@@ -285,7 +348,9 @@
 
   function nextIdFor(role) {
     const prefix = { admin: 'ADM', doctor: 'DR', receptionist: 'RC', labtech: 'LT' }[role];
-    const nums = staff.filter((s) => s.id.startsWith(prefix + '-')).map((s) => Number(s.id.split('-')[1]) || 0);
+    const nums = staff
+      .filter((s) => s.id.startsWith(prefix + '-'))
+      .map((s) => Number(s.id.split('-')[1]) || 0);
     const next = (nums.length ? Math.max(...nums) : 1000) + 1;
     return `${prefix}-${next}`;
   }
@@ -296,7 +361,9 @@
 
     const editId = document.getElementById('staffEditId').value;
     const role = document.getElementById('staffRole').value;
-    const existing = staff.find((member) => member.id === editId || member.staffId === editId || member._docId === editId);
+    const existing = staff.find(
+      (member) => member.id === editId || member.staffId === editId || member._docId === editId
+    );
     const password = document.getElementById('staffPassword')?.value || '';
     if ((!existing || password.length > 0) && window.ESH_PasswordPolicy?.check) {
       const pwdCheck = window.ESH_PasswordPolicy.check(password);
@@ -324,7 +391,10 @@
       await window.ESH_Firebase.Staff.save(record);
       closeModal('staffModal');
       await syncStaffWithFirestore();
-      showToast(editId ? 'Staff member updated in Firebase.' : 'Staff account created in Firebase.', 'success');
+      showToast(
+        editId ? 'Staff member updated in Firebase.' : 'Staff account created in Firebase.',
+        'success'
+      );
     } catch (err) {
       showToast(err.message || 'Could not save the staff member.', 'error');
     } finally {
@@ -335,12 +405,15 @@
   async function removeStaff(id, triggerBtn) {
     const s = staff.find((x) => x.id === id || x.staffId === id || x._docId === id);
     if (!s) return;
-    if (!confirm(`Delete ${s.name}? Their staff account and directory access will be permanently revoked.`)) return;
+    if (!confirm(`Delete ${s.name}? Their staff account and directory access will be permanently revoked.`))
+      return;
     if (triggerBtn) triggerBtn.disabled = true;
     try {
       if (!window.ESH_Firebase?.Staff) throw new Error('Staff service is unavailable.');
       await window.ESH_Firebase.Staff.delete(id, s);
-      staff = staff.filter((member) => member.id !== id && member.staffId !== id && member._docId !== s._docId);
+      staff = staff.filter(
+        (member) => member.id !== id && member.staffId !== id && member._docId !== s._docId
+      );
       saveStaff(staff);
       refreshAll();
       await syncStaffWithFirestore();
@@ -400,8 +473,17 @@
       }
     });
     document.getElementById('saveStaffBtn')?.addEventListener('click', saveStaffMember);
-    document.getElementById('filterRole')?.addEventListener('change', () => { currentPage = 1; renderTable(); });
-    document.getElementById('filterStatus')?.addEventListener('change', () => { currentPage = 1; renderTable(); });
-    document.getElementById('filterSearch')?.addEventListener('input', () => { currentPage = 1; renderTable(); });
+    document.getElementById('filterRole')?.addEventListener('change', () => {
+      currentPage = 1;
+      renderTable();
+    });
+    document.getElementById('filterStatus')?.addEventListener('change', () => {
+      currentPage = 1;
+      renderTable();
+    });
+    document.getElementById('filterSearch')?.addEventListener('input', () => {
+      currentPage = 1;
+      renderTable();
+    });
   });
 })();

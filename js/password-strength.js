@@ -6,11 +6,21 @@
 
 (function () {
   const RULES = [
-    { key: 'length', short: '8+ chars', label: 'at least 8 characters', test: (p) => p.length >= 8 && p.length <= 128 },
+    {
+      key: 'length',
+      short: '8+ chars',
+      label: 'at least 8 characters',
+      test: (p) => p.length >= 8 && p.length <= 128
+    },
     { key: 'lower', short: 'a-z small', label: 'a small letter (a-z)', test: (p) => /[a-z]/.test(p) },
     { key: 'upper', short: 'A-Z capital', label: 'a capital letter (A-Z)', test: (p) => /[A-Z]/.test(p) },
     { key: 'number', short: '0-9 number', label: 'a number (0-9)', test: (p) => /[0-9]/.test(p) },
-    { key: 'special', short: '@#$ symbol', label: 'a special character (!@#$...)', test: (p) => /[^A-Za-z0-9\s]/.test(p) }
+    {
+      key: 'special',
+      short: '@#$ symbol',
+      label: 'a special character (!@#$...)',
+      test: (p) => /[^A-Za-z0-9\s]/.test(p)
+    }
   ];
 
   function checkPassword(password) {
@@ -32,10 +42,19 @@
     let strength = 'Empty';
     let level = 0;
     if (pwd.length > 0) {
-      if (score <= 2) { strength = 'Weak'; level = 1; }
-      else if (score === 3) { strength = 'Fair'; level = 2; }
-      else if (score === 4) { strength = 'Almost strong'; level = 3; }
-      else { strength = noSpaces ? 'Strong' : 'Remove spaces'; level = noSpaces ? 4 : 2; }
+      if (score <= 2) {
+        strength = 'Weak';
+        level = 1;
+      } else if (score === 3) {
+        strength = 'Fair';
+        level = 2;
+      } else if (score === 4) {
+        strength = 'Almost strong';
+        level = 3;
+      } else {
+        strength = noSpaces ? 'Strong' : 'Remove spaces';
+        level = noSpaces ? 4 : 2;
+      }
     }
 
     let message = '';

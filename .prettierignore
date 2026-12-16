@@ -1,0 +1,8 @@
+node_modules/
+secrets/
+demo/
+coverage/
+*.html
+*.md
+*.rules
+package-lock.json

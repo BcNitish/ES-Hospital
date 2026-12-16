@@ -120,7 +120,8 @@
     if (!banner) return;
     if (urlInvite) {
       banner.classList.add('ready');
-      banner.innerHTML = '<b>Admin Invite Link Detected:</b> Your single-use invitation is ready. Submit below to activate your Administrator account immediately.';
+      banner.innerHTML =
+        '<b>Admin Invite Link Detected:</b> Your single-use invitation is ready. Submit below to activate your Administrator account immediately.';
       if (submitTxt) submitTxt.textContent = 'Activate Administrator Account';
       return;
     }
@@ -130,16 +131,19 @@
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         banner.classList.remove('ready');
-        banner.innerHTML = '<b>Server Restart Required:</b> The running server does not have the latest admin endpoints yet. Restart <code>npm start</code> and refresh this page.';
+        banner.innerHTML =
+          '<b>Server Restart Required:</b> The running server does not have the latest admin endpoints yet. Restart <code>npm start</code> and refresh this page.';
         return;
       }
       if (data.allowAdminBootstrap) {
         banner.classList.add('ready');
-        banner.innerHTML = '<b>Initial Admin Setup:</b> No active Hospital Administrator exists yet. Submitting this form will create and activate your Administrator account immediately.';
+        banner.innerHTML =
+          '<b>Initial Admin Setup:</b> No active Hospital Administrator exists yet. Submitting this form will create and activate your Administrator account immediately.';
         if (submitTxt) submitTxt.textContent = 'Create Primary Administrator';
       } else {
         banner.classList.remove('ready');
-        banner.innerHTML = '<b>Admin Authorization:</b> An administrator already exists. Enter an <b>Admin Invite Code</b> to activate immediately, or leave it blank to send an admin approval request to Staff Management.';
+        banner.innerHTML =
+          '<b>Admin Authorization:</b> An administrator already exists. Enter an <b>Admin Invite Code</b> to activate immediately, or leave it blank to send an admin approval request to Staff Management.';
         if (submitTxt) submitTxt.textContent = 'Register Administrator';
       }
     } catch {
@@ -171,12 +175,27 @@
     const spinner = document.getElementById('spinnerAdminRegister');
     const defaultLabel = submitTxt?.textContent || 'Create Administrator Account';
 
-    if (name.length < 2) { showError('Please enter your full name.'); return; }
-    if (!email || !email.includes('@')) { showError('Please enter a valid email address.'); return; }
+    if (name.length < 2) {
+      showError('Please enter your full name.');
+      return;
+    }
+    if (!email || !email.includes('@')) {
+      showError('Please enter a valid email address.');
+      return;
+    }
     const pwdCheck = window.ESH_PasswordPolicy?.check(password);
-    if (pwdCheck && !pwdCheck.valid) { showError(pwdCheck.message); return; }
-    if (!pwdCheck && password.length < 8) { showError('Password must be at least 8 characters long.'); return; }
-    if (password !== confirm) { showError('Passwords do not match.'); return; }
+    if (pwdCheck && !pwdCheck.valid) {
+      showError(pwdCheck.message);
+      return;
+    }
+    if (!pwdCheck && password.length < 8) {
+      showError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (password !== confirm) {
+      showError('Passwords do not match.');
+      return;
+    }
 
     btn.disabled = true;
     if (spinner) spinner.style.display = 'inline-block';
@@ -195,7 +214,9 @@
 
       e.target.reset();
       manualEmailEdit = false;
-      showSuccess('Admin registration request submitted to Firebase! Verify your email and ask an existing Administrator to approve it in Staff Management.');
+      showSuccess(
+        'Admin registration request submitted to Firebase! Verify your email and ask an existing Administrator to approve it in Staff Management.'
+      );
     } catch (err) {
       showError(err.message || 'Could not register administrator account.');
     } finally {

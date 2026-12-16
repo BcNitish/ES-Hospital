@@ -1,0 +1,36 @@
+{
+  "env": {
+    "browser": true,
+    "es2022": true,
+    "node": true,
+    "jest": true
+  },
+  "extends": ["eslint:recommended", "prettier"],
+  "parserOptions": {
+    "ecmaVersion": 2022
+  },
+  "globals": {
+    "firebase": "readonly",
+    "Chart": "readonly",
+    "ESH_Firebase": "readonly",
+    "getCurrentUser": "readonly",
+    "requireAuth": "readonly",
+    "showToast": "readonly",
+    "openModal": "readonly",
+    "closeModal": "readonly",
+    "ICONS": "readonly",
+    "NAV_CONFIG": "readonly",
+    "SHARED_NAV_ITEMS": "readonly"
+  },
+  "rules": {
+    "no-unused-vars": ["warn", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+    "no-empty": ["error", { "allowEmptyCatch": true }],
+    "eqeqeq": ["warn", "smart"]
+  },
+  "ignorePatterns": [
+    "node_modules/",
+    "secrets/",
+    "demo/",
+    "coverage/"
+  ]
+}

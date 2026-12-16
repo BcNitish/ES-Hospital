@@ -18,7 +18,7 @@
     const current = theme === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', current);
     localStorage.setItem('hps-theme', current);
-    document.querySelectorAll('.theme-toggle').forEach(button => {
+    document.querySelectorAll('.theme-toggle').forEach((button) => {
       const label = current === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
       button.innerHTML = current === 'dark' ? themeIcons.sun : themeIcons.moon;
       button.setAttribute('aria-label', label);
@@ -26,11 +26,12 @@
     });
   }
 
-  const savedTheme = localStorage.getItem('hps-theme')
-    || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const savedTheme =
+    localStorage.getItem('hps-theme') ||
+    (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   applyTheme(savedTheme);
-  document.querySelectorAll('.theme-toggle').forEach(button => {
-    button.addEventListener('click', event => {
+  document.querySelectorAll('.theme-toggle').forEach((button) => {
+    button.addEventListener('click', (event) => {
       event.preventDefault();
       const current = document.documentElement.getAttribute('data-theme') || 'dark';
       applyTheme(current === 'dark' ? 'light' : 'dark');
@@ -98,7 +99,7 @@
     button.textContent = busy ? 'Please wait…' : label;
   }
 
-  document.querySelectorAll('[data-password-toggle]').forEach(button => {
+  document.querySelectorAll('[data-password-toggle]').forEach((button) => {
     button.addEventListener('click', () => {
       const input = document.getElementById(button.dataset.passwordToggle);
       if (!input) return;
@@ -135,7 +136,7 @@
     } else {
       const grid = document.createElement('div');
       grid.className = 'portal-record-grid';
-      records.forEach(record => {
+      records.forEach((record) => {
         const card = document.createElement('article');
         card.className = 'portal-record-card';
         fields.forEach(([key, label]) => appendField(card, label, record[key]));
@@ -155,38 +156,78 @@
       ['Diagnoses', (data.diagnoses || []).length],
       ['Prescriptions', (data.prescriptions || []).length],
       ['Lab requests', (data.labRequests || []).length]
-    ].map(([label, value]) => `<div class="portal-summary-card"><span>${label}</span><strong>${value}</strong></div>`).join('');
+    ]
+      .map(
+        ([label, value]) =>
+          `<div class="portal-summary-card"><span>${label}</span><strong>${value}</strong></div>`
+      )
+      .join('');
 
     const sections = document.getElementById('portalRecordSections');
     sections.replaceChildren();
-    renderSection(sections, 'Patient information', [profile], [
-      ['age', 'Age'], ['gender', 'Gender'], ['bloodGroup', 'Blood group'],
-      ['phone', 'Phone'], ['email', 'Email'], ['department', 'Department'],
-      ['doctor', 'Care provider'], ['condition', 'Condition'],
-      ['status', 'Status'], ['admissionDate', 'Admission date']
-    ]);
+    renderSection(
+      sections,
+      'Patient information',
+      [profile],
+      [
+        ['age', 'Age'],
+        ['gender', 'Gender'],
+        ['bloodGroup', 'Blood group'],
+        ['phone', 'Phone'],
+        ['email', 'Email'],
+        ['department', 'Department'],
+        ['doctor', 'Care provider'],
+        ['condition', 'Condition'],
+        ['status', 'Status'],
+        ['admissionDate', 'Admission date']
+      ]
+    );
     renderSection(sections, 'Appointments', data.appointments || [], [
-      ['date', 'Date'], ['time', 'Time'], ['type', 'Appointment'],
-      ['doctorName', 'Care provider'], ['dept', 'Department'], ['status', 'Status']
+      ['date', 'Date'],
+      ['time', 'Time'],
+      ['type', 'Appointment'],
+      ['doctorName', 'Care provider'],
+      ['dept', 'Department'],
+      ['status', 'Status']
     ]);
     renderSection(sections, 'Diagnoses', data.diagnoses || [], [
-      ['date', 'Date'], ['condition', 'Diagnosis'], ['category', 'Category'],
-      ['icdCode', 'Code'], ['severity', 'Severity'], ['doctor', 'Care provider'], ['notes', 'Notes']
+      ['date', 'Date'],
+      ['condition', 'Diagnosis'],
+      ['category', 'Category'],
+      ['icdCode', 'Code'],
+      ['severity', 'Severity'],
+      ['doctor', 'Care provider'],
+      ['notes', 'Notes']
     ]);
     renderSection(sections, 'Prescriptions', data.prescriptions || [], [
-      ['date', 'Date'], ['medication', 'Medication'], ['dosage', 'Dosage'],
-      ['frequency', 'Frequency'], ['duration', 'Duration'], ['doctor', 'Prescriber'],
-      ['status', 'Status'], ['notes', 'Instructions']
+      ['date', 'Date'],
+      ['medication', 'Medication'],
+      ['dosage', 'Dosage'],
+      ['frequency', 'Frequency'],
+      ['duration', 'Duration'],
+      ['doctor', 'Prescriber'],
+      ['status', 'Status'],
+      ['notes', 'Instructions']
     ]);
     renderSection(sections, 'Lab requests', data.labRequests || [], [
-      ['date', 'Date'], ['testName', 'Test'], ['urgency', 'Priority'],
-      ['status', 'Status'], ['department', 'Department'], ['result', 'Result'],
-      ['resultNotes', 'Result notes'], ['notes', 'Notes']
+      ['date', 'Date'],
+      ['testName', 'Test'],
+      ['urgency', 'Priority'],
+      ['status', 'Status'],
+      ['department', 'Department'],
+      ['result', 'Result'],
+      ['resultNotes', 'Result notes'],
+      ['notes', 'Notes']
     ]);
     renderSection(sections, 'Medical reports', data.reports || [], [
-      ['date', 'Date'], ['title', 'Report'], ['type', 'Type'],
-      ['status', 'Status'], ['doctor', 'Care provider'], ['findings', 'Findings'],
-      ['summary', 'Summary'], ['plan', 'Plan']
+      ['date', 'Date'],
+      ['title', 'Report'],
+      ['type', 'Type'],
+      ['status', 'Status'],
+      ['doctor', 'Care provider'],
+      ['findings', 'Findings'],
+      ['summary', 'Summary'],
+      ['plan', 'Plan']
     ]);
     loginPanel.hidden = true;
     createPanel.hidden = true;
@@ -197,7 +238,9 @@
     clearMessages();
     loginPanel.hidden = true;
     createPanel.hidden = false;
-    const focusEl = invitationToken ? document.getElementById('newPortalEmail') : document.getElementById('newPortalName');
+    const focusEl = invitationToken
+      ? document.getElementById('newPortalEmail')
+      : document.getElementById('newPortalName');
     focusEl?.focus();
   });
 
@@ -252,7 +295,7 @@
     }
   });
 
-  document.getElementById('portalCreateForm').addEventListener('submit', async event => {
+  document.getElementById('portalCreateForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     clearMessages();
 
@@ -274,7 +317,9 @@
       return;
     }
     if ((!pwdCheck && password.length < 8) || password !== confirmation) {
-      showError(password.length < 8 ? 'Choose a password with at least 8 characters.' : 'The passwords do not match.');
+      showError(
+        password.length < 8 ? 'Choose a password with at least 8 characters.' : 'The passwords do not match.'
+      );
       return;
     }
 
@@ -300,9 +345,14 @@
           try {
             await credential.user.delete();
           } catch (cleanupError) {
-            console.error('[Patient Portal] Could not remove an account without a verification email:', cleanupError);
+            console.error(
+              '[Patient Portal] Could not remove an account without a verification email:',
+              cleanupError
+            );
             await auth.signOut();
-            throw new Error('The verification email could not be sent and the incomplete account could not be removed. Contact hospital support.');
+            throw new Error(
+              'The verification email could not be sent and the incomplete account could not be removed. Contact hospital support.'
+            );
           }
           throw new Error(`Could not send the verification email: ${verificationError.message}`);
         }
@@ -312,9 +362,11 @@
       createPanel.hidden = true;
       loginPanel.hidden = false;
       document.getElementById('portalEmail').value = email;
-      showSuccess(invitationToken
-        ? 'Check your invited email and verify your address. Then return here and sign in to activate your portal account.'
-        : 'Account created! Check your email and verify your address, then sign in to view your Patient Portal.');
+      showSuccess(
+        invitationToken
+          ? 'Check your invited email and verify your address. Then return here and sign in to activate your portal account.'
+          : 'Account created! Check your email and verify your address, then sign in to view your Patient Portal.'
+      );
     } catch (error) {
       if (credential?.user) {
         await credential.user.delete().catch(() => auth.signOut().catch(() => {}));
@@ -326,7 +378,7 @@
     }
   });
 
-  document.getElementById('portalLoginForm').addEventListener('submit', async event => {
+  document.getElementById('portalLoginForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     clearMessages();
     const email = document.getElementById('portalEmail').value.trim().toLowerCase();
@@ -338,7 +390,9 @@
       await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
       const credential = await auth.signInWithEmailAndPassword(email, password);
       if (invitationToken) {
-        await apiRequest('/api/patient/invitation/claim', credential.user, 'POST', { token: invitationToken });
+        await apiRequest('/api/patient/invitation/claim', credential.user, 'POST', {
+          token: invitationToken
+        });
         const cleanUrl = new URL(location.href);
         cleanUrl.searchParams.delete('invite');
         history.replaceState(null, '', cleanUrl);
@@ -381,8 +435,12 @@
     if (invitationToken) {
       if (selfSignupFields) selfSignupFields.hidden = true;
       if (createTitle) createTitle.textContent = 'Activate your account';
-      if (createSub) createSub.textContent = 'Use the email address the hospital sent the invitation to. Email verification is required.';
-      if (prompt) prompt.textContent = 'Have a new one-time invitation? Create your portal account using the invited email.';
+      if (createSub)
+        createSub.textContent =
+          'Use the email address the hospital sent the invitation to. Email verification is required.';
+      if (prompt)
+        prompt.textContent =
+          'Have a new one-time invitation? Create your portal account using the invited email.';
       if (showBtn) showBtn.textContent = 'Activate invitation';
     } else {
       if (selfSignupFields) selfSignupFields.hidden = false;
@@ -390,12 +448,15 @@
     await window.ESH_FIREBASE_CONFIG.fetchFromServer();
     const config = window.ESH_FIREBASE_CONFIG.get();
     if (!config.apiKey || !config.projectId) {
-      throw new Error('Patient sign-in is unavailable. Configure Firebase and the trusted server before using the portal.');
+      throw new Error(
+        'Patient sign-in is unavailable. Configure Firebase and the trusted server before using the portal.'
+      );
     }
-    const app = firebase.apps.find(item => item.name === 'patient-portal')
-      || firebase.initializeApp(config, 'patient-portal');
+    const app =
+      firebase.apps.find((item) => item.name === 'patient-portal') ||
+      firebase.initializeApp(config, 'patient-portal');
     auth = app.auth();
-    auth.onAuthStateChanged(async user => {
+    auth.onAuthStateChanged(async (user) => {
       if (!user || authFlowInProgress || validatedUid === user.uid) return;
       authFlowInProgress = true;
       try {
@@ -412,5 +473,5 @@
   }
 
   window.ESH_PasswordPolicy?.attachMeter('newPortalPassword');
-  initializePortal().catch(error => showError(error.message));
+  initializePortal().catch((error) => showError(error.message));
 })();

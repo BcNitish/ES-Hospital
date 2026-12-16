@@ -7,13 +7,19 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "test": "node -e \"const fs=require('fs'),path=require('path'),cp=require('child_process');['server.js',...fs.readdirSync('js').filter(f=>f.endsWith('.js')).map(f=>path.join('js',f))].forEach(f=>cp.execFileSync(process.execPath,['-c',f]));console.log('Syntax check passed');\"",
+    "test:syntax": "node -e \"const fs=require('fs'),path=require('path'),cp=require('child_process');['server.js',...fs.readdirSync('js').filter(f=>f.endsWith('.js')).map(f=>path.join('js',f))].forEach(f=>cp.execFileSync(process.execPath,['-c',f]));console.log('Syntax check passed');\"",
+    "test:server": "jest tests/server.test.js",
+    "test:rules": "jest tests/firestore.rules.test.js",
+    "test": "npm run test:syntax && jest tests/server.test.js",
+    "lint": "eslint server.js js tests",
+    "format": "prettier --write \"server.js\" \"js/**/*.js\" \"tests/**/*.js\"",
+    "format:check": "prettier --check \"server.js\" \"js/**/*.js\" \"tests/**/*.js\"",
     "start": "node server.js",
     "dev": "start http://localhost:3000 & node server.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": ["hospital-management", "patient-records", "firebase", "firestore", "rbac"],
+  "author": "Nitish B (BcNitish)",
+  "license": "MIT",
   "dependencies": {
     "dotenv": "^18.0.9",
     "firebase-admin": "^13.10.0",
@@ -21,5 +27,12 @@
   },
   "overrides": {
     "uuid": "^11.1.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "eslint": "^8.57.0",
+    "eslint-config-prettier": "^9.1.0",
+    "jest": "^29.7.0",
+    "prettier": "^3.4.2"
   }
 }

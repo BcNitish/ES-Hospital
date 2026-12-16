@@ -10,79 +10,11 @@
 </head>
 <body>
 
-<div class="app-shell no-sidebar">
+<div class="app-shell no-sidebar" data-page-title="Dashboard" data-page-crumb="Overview / Today" data-shell-dashboard="true">
   <!-- ===================== Main column ===================== -->
   <div class="main-col">
-    <header class="topbar">
-      <div class="topbar-left">
-        <div class="topbar-brand">
-          <div class="mark">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="#343a40" stroke="white" stroke-width="2"><circle cx="12" cy="12" r="10" fill="#343a40"/><path d="M12 8v8M8 12h8" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>
-          </div>
-          <span>MedIndex</span>
-        </div>
-        <div class="avatar" id="sbAvatar">--</div>
-        <div class="topbar-user-block">
-          <div class="topbar-doctor-header">
-            <h1 class="topbar-doctor-name" id="sbUserName">—</h1>
-            <span class="topbar-doctor-role" id="sbUserRole">—</span>
-          </div>
-          <div class="crumb topbar-page-crumb" id="headerCrumbDate">
-            <span class="topbar-page-tag">Dashboard</span>
-            <span class="crumb-separator">·</span>
-            <span class="crumb-sub">Overview / Today · <span id="topbarLiveDate">Saturday, Oct 3, 2026</span></span>
-          </div>
-        </div>
-      </div>
-
-      <div class="topbar-right">
-        <button class="btn-icon firebase-icon-btn" id="fbStatusBadge" aria-label="Firebase Backend Status" title="Firebase Connection Status (Click to manage)">
-          <svg class="firebase-fire-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3z"/>
-          </svg>
-          <span class="firebase-dot"></span>
-          <span id="fbStatusText" style="display:none;">Firebase</span>
-        </button>
-        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        </button>
-        <div class="notification-wrapper" id="notifWrapper">
-          <button class="icon-btn" id="notificationBtn" aria-label="Notifications" title="Notifications">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-            <span class="dot" id="notifBadgeDot"></span>
-          </button>
-        </div>
-        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
-      </div>
-    </header>
 
     <main class="content">
-      <script>
-        (function() {
-          try {
-            const u = JSON.parse(sessionStorage.getItem('hps-user') || '{}');
-            const now = new Date();
-            const hr = now.getHours();
-            const timeGreet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-            let docName = u.name || 'Doctor';
-            if (u.role === 'doctor' && !docName.startsWith('Dr.')) docName = 'Dr. ' + docName;
-
-            const nameEl = document.getElementById('sbUserName');
-            if (nameEl && u.name) nameEl.textContent = u.name;
-
-            const roleEl = document.getElementById('sbUserRole');
-            if (roleEl && u.roleLabel) roleEl.textContent = u.roleLabel;
-
-            const avatarEl = document.getElementById('sbAvatar');
-            if (avatarEl && u.name) avatarEl.textContent = u.name.split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase();
-
-            const opts = { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' };
-            const dStr = now.toLocaleDateString('en-US', opts);
-            const topDate = document.getElementById('topbarLiveDate');
-            if (topDate) topDate.textContent = dStr;
-          } catch(e) {}
-        })();
-      </script>
 
       <div class="page-header">
         <div>
@@ -182,6 +114,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/firebase-service.js"></script>
+<script src="js/app-shell.js"></script>
 <script src="js/app.js"></script>
 <script src="js/charts.js"></script>
 <script src="js/dashboard.js"></script>

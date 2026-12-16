@@ -171,7 +171,7 @@ function buildDashboardModuleCards(role) {
   const roleNav = NAV_CONFIG[role];
   if (!roleNav) return;
 
-  // Top 4 role modules, plus the AI Recommendation shortcut so every role
+  // Top 4 role modules, plus the Clinical Lookup shortcut so every role
   // sees at least one shared tool alongside their own module list.
   const cards = roleNav.items.slice(0, 4).map((item, i) => ({
     href: item.href,
@@ -243,7 +243,7 @@ function buildDashboardSearchTools() {
   
   const currentPage = location.pathname.split('/').pop() || 'dashboard.html';
   
-  // Get Search and AI Search items
+  // Get Smart Search and Clinical Lookup items
   const searchItems = SHARED_NAV_ITEMS.filter(item => 
     item.href === 'search.html' || item.href === 'ai-search.html'
   );

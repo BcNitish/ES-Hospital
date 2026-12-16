@@ -93,7 +93,7 @@ const NAV_CONFIG = {
 const SHARED_NAV_ITEMS = [
   { label: 'Smart Search', href: 'search.html', icon: ICONS.search },
   { label: 'Analytics', href: 'analytics.html', icon: ICONS.chart },
-  { label: 'AI Search Recommendation', href: 'ai-search.html', icon: ICONS.sparkle, badge: 'New' },
+  { label: 'Clinical Lookup', href: 'ai-search.html', icon: ICONS.sparkle, badge: 'Ref' },
 ];
 
 const PAGE_ROLE_ACCESS = {
@@ -1459,6 +1459,8 @@ function bootApp() {
       return;
     }
 
+    // Ensure shared shell component is mounted cleanly
+    window.ESH_Shell?.mount?.();
     // Don't render sidebar anywhere - just add back button on non-dashboard pages
     document.querySelector('.app-shell')?.classList.add('no-sidebar');
     addBackButton();

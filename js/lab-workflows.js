@@ -1,5 +1,10 @@
 (function () {
+  const ALLOWED_REPORT_MIME_TYPES = new Set(['application/pdf', 'image/png', 'image/jpeg']);
+  const ALLOWED_REPORT_EXTS = new Set(['.pdf', '.png', '.jpg', '.jpeg']);
+  const MAX_REPORT_SIZE_BYTES = 10 * 1024 * 1024;
+
   const db = () => window.ESH_Firebase && ESH_Firebase.db;
+  const storage = () => window.ESH_Firebase && ESH_Firebase.storage;
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[char]);
@@ -31,13 +36,61 @@
     await db().collection(collection).doc(id).delete();
   }
 
-  function readFileAsDataUrl(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('Could not read the selected report file.'));
-      reader.readAsDataURL(file);
+  function sanitizeFileName(name) {
+    return String(name || 'report.pdf')
+      .replace(/[^A-Za-z0-9._-]/g, '_')
+      .slice(0, 120) || 'report.pdf';
+  }
+
+  function validateReportFile(file) {
+    if (!file) throw new Error('Select a report file (PDF, PNG, or JPG).');
+    const nameLower = String(file.name || '').toLowerCase();
+    const dotIndex = nameLower.lastIndexOf('.');
+    const ext = dotIndex >= 0 ? nameLower.slice(dotIndex) : '';
+    const mime = String(file.type || '').toLowerCase();
+    if (!ALLOWED_REPORT_EXTS.has(ext) || (mime && !ALLOWED_REPORT_MIME_TYPES.has(mime))) {
+      throw new Error('Only PDF, PNG, and JPG report files are allowed.');
+    }
+    if (!file.size || file.size > MAX_REPORT_SIZE_BYTES) {
+      throw new Error('Report file size must be between 1 byte and 10 MB.');
+    }
+    return mime || (ext === '.pdf' ? 'application/pdf' : ext === '.png' ? 'image/png' : 'image/jpeg');
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const match = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
+    if (!match) throw new Error('Invalid legacy base64 report format.');
+    const mime = match[1].toLowerCase();
+    if (!ALLOWED_REPORT_MIME_TYPES.has(mime)) {
+      throw new Error(`Legacy file type (${mime}) is not an allowed PDF, PNG, or JPG report.`);
+    }
+    const binary = atob(match[2]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return { blob: new Blob([bytes], { type: mime }), contentType: mime };
+  }
+
+  async function uploadToStorage(reportId, fileOrBlob, fileName, contentType, metadata = {}) {
+    await ensureOnline();
+    const st = storage();
+    if (!st) {
+      throw new Error('Firebase Storage is not initialized. Check FIREBASE_STORAGE_BUCKET in .env and enable Storage in Firebase Console.');
+    }
+    const safeName = sanitizeFileName(fileName);
+    const storagePath = `lab-reports/${reportId}/${safeName}`;
+    const ref = st.ref(storagePath);
+    const snapshot = await ref.put(fileOrBlob, {
+      contentType,
+      customMetadata: Object.fromEntries(
+        Object.entries(metadata)
+          .filter(([, v]) => v !== undefined && v !== null && v !== '')
+          .map(([k, v]) => [k, String(v).slice(0, 200)])
+      )
     });
+    const fileUrl = await snapshot.ref.getDownloadURL();
+    return { storagePath, fileUrl, safeName };
   }
 
   function panel(title, subtitle, summary, body) {
@@ -97,18 +150,32 @@
     </div>`);
   }
 
+  function renderReportFileCell(row) {
+    if (row.fileUrl) {
+      return `<a href="${escapeHtml(row.fileUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--color-blue-500);">${escapeHtml(row.fileName || 'View File')}</a>`;
+    }
+    if (row.fileDataUrl) {
+      return `<a href="${escapeHtml(row.fileDataUrl)}" download="${escapeHtml(row.fileName || 'report')}" style="color:var(--color-blue-500);">${escapeHtml(row.fileName || 'Download Legacy')}</a> <span style="font-size:.7rem; color:var(--color-amber-500);">(Legacy Base64)</span>`;
+    }
+    return escapeHtml(row.fileName || 'Metadata only');
+  }
+
   async function reports() {
     const list = await records('lab_reports');
-    return panel('Upload Reports', 'Attach final reports to patients and laboratory orders.', summary([
-      ['Reports', list.length], ['Uploaded today', list.filter(r => String(r.createdAt || '').startsWith(new Date().toISOString().slice(0, 10))).length], ['Needs review', 0], ['Archived', list.length]
+    return panel('Upload Reports', 'Attach final PDF, PNG, or JPG reports (up to 10 MB) to Firebase Storage.', summary([
+      ['Reports', list.length],
+      ['Uploaded today', list.filter(r => String(r.createdAt || '').startsWith(new Date().toISOString().slice(0, 10))).length],
+      ['In Storage', list.filter(r => Boolean(r.fileUrl)).length],
+      ['Legacy Base64', list.filter(r => !r.fileUrl && Boolean(r.fileDataUrl)).length]
     ]), `<div class="lab-section-grid">
       <div class="lab-card"><h3 class="lab-card-title">Attach report</h3><form id="reportForm" class="lab-form">
-      <input class="form-control" name="patient" required placeholder="Patient name or MRN">
-      <input class="form-control" name="testName" required placeholder="Test / report name">
-      <label class="full">Report file<div class="lab-dropzone"><input class="form-control" type="file" name="reportFile" accept=".pdf,image/*" required></div></label>
+      <input class="form-control" name="patient" required placeholder="Patient name">
+      <input class="form-control" name="mrn" placeholder="Patient MRN (optional, e.g. MRN-10492)">
+      <input class="form-control full" name="testName" required placeholder="Test / report name">
+      <label class="full">Report file (PDF, PNG, JPG · max 10 MB)<div class="lab-dropzone"><input class="form-control" type="file" name="reportFile" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" required></div></label>
       <label>Version<input class="form-control" name="version" type="number" min="1" value="1"></label>
-      <div class="lab-form-actions"><button class="btn btn-primary" type="submit">Upload report</button></div></form></div>
-      <div class="lab-card"><h3 class="lab-card-title">Uploaded reports</h3><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Patient</th><th>Report</th><th>File</th><th>Version</th><th>Status</th><th>Action</th></tr></thead><tbody>${list.map((row) => `<tr><td><b>${escapeHtml(row.patient)}</b></td><td>${escapeHtml(row.testName)}</td><td>${row.fileDataUrl ? `<a href="${escapeHtml(row.fileDataUrl)}" download="${escapeHtml(row.fileName || 'report')}" style="color:var(--color-blue-500);">${escapeHtml(row.fileName || 'Download')}</a>` : escapeHtml(row.fileName || 'Metadata only')}</td><td>v${escapeHtml(row.version || 1)}</td><td><span class="lab-status final">${escapeHtml(row.status || 'Uploaded')}</span></td><td><button type="button" class="btn btn-outline btn-sm lab-del" data-col="lab_reports" data-id="${escapeHtml(row.uid)}" style="color:var(--color-coral-500);">Delete</button></td></tr>`).join('') || '<tr><td colspan="6" class="lab-table-empty">No reports uploaded yet.</td></tr>'}</tbody></table></div></div>
+      <div class="lab-form-actions"><button class="btn btn-primary" type="submit">Upload to Storage</button></div></form></div>
+      <div class="lab-card"><h3 class="lab-card-title">Uploaded reports</h3><div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Patient</th><th>Report</th><th>File</th><th>Version</th><th>Status</th><th>Action</th></tr></thead><tbody>${list.map((row) => `<tr><td><b>${escapeHtml(row.patient)}</b>${row.mrn ? `<div style="font-size:.72rem;color:var(--text-muted);font-family:var(--font-mono);">${escapeHtml(row.mrn)}</div>` : ''}</td><td>${escapeHtml(row.testName)}</td><td>${renderReportFileCell(row)}</td><td>v${escapeHtml(row.version || 1)}</td><td><span class="lab-status final">${escapeHtml(row.status || 'Uploaded')}</span></td><td style="white-space:nowrap;">${!row.fileUrl && row.fileDataUrl ? `<button type="button" class="btn btn-outline btn-sm lab-migrate-storage" data-id="${escapeHtml(row.uid)}" style="margin-right:.35rem;">Migrate to Storage</button>` : ''}<button type="button" class="btn btn-outline btn-sm lab-del" data-col="lab_reports" data-id="${escapeHtml(row.uid)}" data-storage-path="${escapeHtml(row.storagePath || '')}" style="color:var(--color-coral-500);">Delete</button></td></tr>`).join('') || '<tr><td colspan="6" class="lab-table-empty">No reports uploaded yet.</td></tr>'}</tbody></table></div></div>
     </div>`);
   }
 
@@ -116,15 +183,16 @@
     const [requests, samplesList, resultsList, reportsList] = await Promise.all([
       records('lab_requests'), records('lab_samples'), records('lab_results'), records('lab_reports')
     ]);
+    window.ESH_Firebase?.logRecordView?.('Lab History', '', `Viewed laboratory history (${resultsList.length} results, ${reportsList.length} reports).`).catch(() => {});
     const rows = [
       ...resultsList.map(row => ({ patient: row.patient || row.patientName || '-', test: row.testName || row.requestId || 'Laboratory test', value: row.value || '-', status: row.status || 'Finalized', kind: 'Result' })),
-      ...reportsList.map(row => ({ patient: row.patient || '-', test: row.testName || '-', value: row.fileName || 'Report attached', status: row.status || 'Uploaded', kind: 'Report' }))
+      ...reportsList.map(row => ({ patient: row.patient || '-', test: row.testName || '-', value: row.fileName || 'Report attached', fileUrl: row.fileUrl || row.fileDataUrl || '', status: row.status || 'Uploaded', kind: 'Report' }))
     ];
     return panel('Lab History', 'Search finalized results, reports, and sample records.', summary([
       ['Test orders', requests.length], ['Samples', samplesList.length], ['Results', resultsList.length], ['Reports', reportsList.length]
     ]), `<div class="lab-card">
       <div class="lab-filter"><input id="historySearch" class="form-control" placeholder="Search patient or test"><select id="historyType" class="form-control"><option value="">All records</option><option>Result</option><option>Report</option></select><select id="historyStatus" class="form-control"><option value="">All statuses</option><option>Finalized</option><option>Uploaded</option></select><button id="historyClear" class="btn btn-outline" type="button">Clear</button></div>
-      <div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Patient</th><th>Test / Report</th><th>Value</th><th>Type</th><th>Status</th></tr></thead><tbody id="historyRows">${rows.map(row => `<tr data-kind="${escapeHtml(row.kind)}" data-status="${escapeHtml(row.status)}"><td><b>${escapeHtml(row.patient)}</b></td><td>${escapeHtml(row.test)}</td><td>${escapeHtml(row.value)}</td><td><span class="lab-status">${escapeHtml(row.kind)}</span></td><td><span class="lab-status final">${escapeHtml(row.status)}</span></td></tr>`).join('') || '<tr><td colspan="5" class="lab-table-empty">No laboratory history found.</td></tr>'}</tbody></table></div>
+      <div class="lab-table-wrap"><table class="lab-table"><thead><tr><th>Patient</th><th>Test / Report</th><th>Value</th><th>Type</th><th>Status</th></tr></thead><tbody id="historyRows">${rows.map(row => `<tr data-kind="${escapeHtml(row.kind)}" data-status="${escapeHtml(row.status)}"><td><b>${escapeHtml(row.patient)}</b></td><td>${escapeHtml(row.test)}</td><td>${row.fileUrl ? `<a href="${escapeHtml(row.fileUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--color-blue-500);">${escapeHtml(row.value)}</a>` : escapeHtml(row.value)}</td><td><span class="lab-status">${escapeHtml(row.kind)}</span></td><td><span class="lab-status final">${escapeHtml(row.status)}</span></td></tr>`).join('') || '<tr><td colspan="5" class="lab-table-empty">No laboratory history found.</td></tr>'}</tbody></table></div>
     </div>`);
   }
 
@@ -173,10 +241,51 @@
       }
     }));
 
+    document.querySelectorAll('.lab-migrate-storage').forEach((button) => button.addEventListener('click', async () => {
+      const id = button.dataset.id;
+      button.disabled = true;
+      button.textContent = 'Migrating…';
+      try {
+        await ensureOnline();
+        const docSnap = await db().collection('lab_reports').doc(id).get();
+        if (!docSnap.exists) throw new Error('Report record not found.');
+        const data = docSnap.data() || {};
+        if (!data.fileDataUrl) throw new Error('No legacy base64 attachment found.');
+        const { blob, contentType } = dataUrlToBlob(data.fileDataUrl);
+        if (blob.size > MAX_REPORT_SIZE_BYTES) {
+          throw new Error('Attachment exceeds the 10 MB Firebase Storage limit.');
+        }
+        const { storagePath, fileUrl } = await uploadToStorage(
+          id,
+          blob,
+          data.fileName || `${id}.pdf`,
+          contentType,
+          { mrn: data.mrn || '', patient: data.patient || '', migratedFromBase64: 'true' }
+        );
+        await db().collection('lab_reports').doc(id).update({
+          fileUrl,
+          storagePath,
+          migratedFromBase64: true,
+          fileDataUrl: firebase.firestore.FieldValue.delete()
+        });
+        await window.ESH_Firebase.logAudit('MIGRATE_LAB_REPORT', 'Laboratory', `Migrated legacy report ${id} to Firebase Storage.`);
+        notify('Migrated report to Firebase Storage.');
+        init();
+      } catch (err) {
+        button.disabled = false;
+        button.textContent = 'Migrate to Storage';
+        notify(err.message || 'Migration failed.', 'error');
+      }
+    }));
+
     document.querySelectorAll('.lab-del').forEach((button) => button.addEventListener('click', async () => {
       if (!confirm('Delete this laboratory record?')) return;
       button.disabled = true;
       try {
+        const storagePath = button.dataset.storagePath;
+        if (storagePath && storage()) {
+          await storage().ref(storagePath).delete().catch(() => {});
+        }
         await remove(button.dataset.col, button.dataset.id);
         await window.ESH_Firebase.logAudit('DELETE_LAB_RECORD', 'Laboratory', `Deleted record ${button.dataset.id} from ${button.dataset.col}.`);
         notify('Record deleted.');
@@ -194,7 +303,10 @@
       try {
         const data = Object.fromEntries(new FormData(event.currentTarget));
         const id = `sample-${Date.now()}`;
-        await save('lab_samples', id, { ...data, id, status: 'Collected', createdAt: new Date().toISOString() });
+        const mrnMatch = String(data.patient || '').trim().match(/MRN-[A-Z0-9-]+/i);
+        const payload = { ...data, id, status: 'Collected', createdAt: new Date().toISOString() };
+        if (mrnMatch) payload.mrn = mrnMatch[0].toUpperCase();
+        await save('lab_samples', id, payload);
         await window.ESH_Firebase.logAudit('REGISTER_SAMPLE', 'Laboratory', `Registered lab sample ${data.sampleId} for ${data.patient}.`);
         notify('Sample saved to Cloud Firestore.');
         init();
@@ -246,25 +358,36 @@
       try {
         const formData = new FormData(form);
         const file = form.elements.reportFile.files[0];
+        const contentType = validateReportFile(file);
+        const reportId = `report-${Date.now()}`;
+        const patientName = String(formData.get('patient') || '').trim();
+        const explicitMrn = String(formData.get('mrn') || '').trim().toUpperCase();
+        const testName = String(formData.get('testName') || '').trim();
+        const { storagePath, fileUrl, safeName } = await uploadToStorage(
+          reportId,
+          file,
+          file.name,
+          contentType,
+          { mrn: explicitMrn, patient: patientName, testName }
+        );
         const payload = {
-          id: `report-${Date.now()}`,
-          patient: String(formData.get('patient') || '').trim(),
-          testName: String(formData.get('testName') || '').trim(),
+          id: reportId,
+          patient: patientName,
+          testName,
           version: Number(formData.get('version')) || 1,
-          fileName: file?.name || '',
-          fileType: file?.type || '',
-          fileSize: file?.size || 0,
+          fileName: safeName,
+          fileType: contentType,
+          fileSize: file.size,
+          fileUrl,
+          storagePath,
+          migratedFromBase64: false,
           status: 'Uploaded',
           createdAt: new Date().toISOString()
         };
-        if (file && file.size <= 500 * 1024) {
-          payload.fileDataUrl = await readFileAsDataUrl(file);
-        }
+        if (explicitMrn) payload.mrn = explicitMrn;
         await save('lab_reports', payload.id, payload);
-        await window.ESH_Firebase.logAudit('UPLOAD_LAB_REPORT', 'Laboratory', `Uploaded report ${payload.fileName || payload.testName} for ${payload.patient}.`);
-        notify(file && file.size > 500 * 1024
-          ? 'Report record saved online (file >500KB stored as metadata).'
-          : 'Lab report uploaded to Cloud Firestore.');
+        await window.ESH_Firebase.logAudit('UPLOAD_LAB_REPORT', 'Laboratory', `Uploaded ${safeName} (${testName}) to Firebase Storage for ${patientName}.`);
+        notify('Lab report uploaded to Firebase Storage.');
         form.reset();
         init();
       } catch (err) {

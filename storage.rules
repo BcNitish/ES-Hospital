@@ -1,0 +1,39 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.staff == true
+        && request.auth.token.role in ['admin', 'doctor', 'receptionist', 'labtech'];
+    }
+
+    function canReadLabReport() {
+      return isStaff() && request.auth.token.role in ['admin', 'doctor', 'labtech'];
+    }
+
+    function canWriteLabReport() {
+      return isStaff() && request.auth.token.role in ['admin', 'labtech'];
+    }
+
+    function isAllowedReportFile() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|image/png|image/jpeg');
+    }
+
+    match /lab-reports/{reportId}/{fileName} {
+      allow read: if canReadLabReport()
+        || (request.auth != null
+          && request.auth.token.get('staff', false) != true
+          && request.auth.token.email_verified == true
+          && resource.metadata.get('patientUid', '') == request.auth.uid);
+      allow create, update: if canWriteLabReport() && isAllowedReportFile();
+      allow delete: if canWriteLabReport();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

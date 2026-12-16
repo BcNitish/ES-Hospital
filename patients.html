@@ -316,7 +316,7 @@
 </div>
 
 <!-- ===================== Patient Credentials Modal ===================== -->
-<div class="modal-overlay" id="patientCredsModal" style="display:none; z-index:110;">
+<div class="modal-overlay" id="patientCredsModal" style="z-index:110;">
   <div class="modal-card" style="max-width:440px; width:92%; text-align:center;">
     <div style="width:52px; height:52px; border-radius:50%; background:var(--color-mint-100); color:var(--color-mint-500); display:flex; align-items:center; justify-content:center; margin:0 auto 1rem;">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -832,9 +832,11 @@
     const isEditing = Boolean(editingPatientMrn);
     btn.textContent = isEditing ? 'Saving…' : 'Registering…';
 
+    const parsedAge = Number(document.getElementById('mPatientAge').value);
+    const safeAge = Number.isFinite(parsedAge) ? Math.max(0, Math.min(150, Math.round(parsedAge))) : 0;
     const patientData = {
       name: document.getElementById('mPatientName').value.trim(),
-      age: Number(document.getElementById('mPatientAge').value),
+      age: safeAge,
       gender: document.getElementById('mPatientGender').value,
       email: document.getElementById('mPatientEmail').value.trim().toLowerCase(),
       bloodGroup: document.getElementById('mPatientBlood').value,

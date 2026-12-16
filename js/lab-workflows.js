@@ -26,9 +26,16 @@
     }
   }
 
+  const withTimeout = (promise, ms = 12000, message = 'Cloud Firestore lab request timed out.') =>
+    window.ESH_Firebase?.withTimeout ? window.ESH_Firebase.withTimeout(promise, ms, message) : promise;
+
   async function records(collection) {
     await ensureOnline();
-    const snap = await db().collection(collection).get();
+    const snap = await withTimeout(
+      db().collection(collection).get(),
+      12000,
+      `Loading ${collection} from Firestore timed out.`
+    );
     const result = [];
     snap.forEach((doc) => result.push({ uid: doc.id, ...doc.data() }));
     result.sort((a, b) =>
@@ -39,12 +46,20 @@
 
   async function save(collection, id, data) {
     await ensureOnline();
-    await db().collection(collection).doc(id).set(data, { merge: true });
+    await withTimeout(
+      db().collection(collection).doc(id).set(data, { merge: true }),
+      12000,
+      `Saving record in ${collection} timed out.`
+    );
   }
 
   async function remove(collection, id) {
     await ensureOnline();
-    await db().collection(collection).doc(id).delete();
+    await withTimeout(
+      db().collection(collection).doc(id).delete(),
+      12000,
+      `Deleting record in ${collection} timed out.`
+    );
   }
 
   function sanitizeFileName(name) {
@@ -96,15 +111,23 @@
     const safeName = sanitizeFileName(fileName);
     const storagePath = `lab-reports/${reportId}/${safeName}`;
     const ref = st.ref(storagePath);
-    const snapshot = await ref.put(fileOrBlob, {
-      contentType,
-      customMetadata: Object.fromEntries(
-        Object.entries(metadata)
-          .filter(([, v]) => v !== undefined && v !== null && v !== '')
-          .map(([k, v]) => [k, String(v).slice(0, 200)])
-      )
-    });
-    const fileUrl = await snapshot.ref.getDownloadURL();
+    const snapshot = await withTimeout(
+      ref.put(fileOrBlob, {
+        contentType,
+        customMetadata: Object.fromEntries(
+          Object.entries(metadata)
+            .filter(([, v]) => v !== undefined && v !== null && v !== '')
+            .map(([k, v]) => [k, String(v).slice(0, 200)])
+        )
+      }),
+      25000,
+      'Firebase Storage upload timed out. Confirm Storage is enabled and storage.rules are deployed.'
+    );
+    const fileUrl = await withTimeout(
+      snapshot.ref.getDownloadURL(),
+      12000,
+      'Could not retrieve uploaded report URL from Firebase Storage.'
+    );
     return { storagePath, fileUrl, safeName };
   }
 
@@ -140,7 +163,7 @@
       ]),
       `<div class="lab-card"><div class="lab-card-title"><b>Pending laboratory tests</b></div><div class="lab-table-wrap"><table class="lab-table">
       <thead><tr><th>Patient</th><th>Test</th><th>Urgency</th><th>Status</th><th>Action</th></tr></thead>
-      <tbody>${rows.map((row) => `<tr><td><b>${escapeHtml(row.patientName || row.mrn || '-')}</b></td><td>${escapeHtml(row.testName || row.test || '-')}</td><td><span class="lab-status ${/stat|urgent|high/i.test(row.urgency || '') ? 'urgent' : ''}">${escapeHtml(row.urgency || 'Routine')}</span></td><td>${escapeHtml(row.status || 'Ordered')}</td><td><button class="btn btn-outline btn-sm lab-send" data-id="${escapeHtml(row.id || row.uid)}">Send to samples</button></td></tr>`).join('') || '<tr><td colspan="5" class="lab-table-empty">No pending laboratory tests.</td></tr>'}</tbody></table></div></div>`
+      <tbody>${rows.map((row) => `<tr><td><b>${escapeHtml(row.patientName || row.mrn || '-')}</b></td><td>${escapeHtml(row.testName || row.test || '-')}</td><td><span class="lab-status ${/stat|urgent|high/i.test(row.urgency || '') ? 'urgent' : ''}">${escapeHtml(row.urgency || 'Routine')}</span></td><td>${escapeHtml(row.status || 'Ordered')}</td><td><button class="btn btn-outline btn-sm lab-send" data-id="${escapeHtml(row.uid || row.id)}">Send to samples</button></td></tr>`).join('') || '<tr><td colspan="5" class="lab-table-empty">No pending laboratory tests.</td></tr>'}</tbody></table></div></div>`
     );
   }
 
@@ -182,7 +205,7 @@
       ]),
       `<div class="lab-section-grid">
       <div class="lab-card"><h3 class="lab-card-title">Result entry</h3><form id="resultForm" class="lab-form">
-      <label>Test order<select class="form-control" name="requestId" required><option value="">Select test</option>${requests.map((row) => `<option value="${escapeHtml(row.id || row.uid)}">${escapeHtml(row.patientName || row.mrn)} — ${escapeHtml(row.testName || row.test)}</option>`).join('')}</select></label>
+      <label>Test order<select class="form-control" name="requestId" required><option value="">Select test</option>${requests.map((row) => `<option value="${escapeHtml(row.uid || row.id)}">${escapeHtml(row.patientName || row.mrn)} — ${escapeHtml(row.testName || row.test)}</option>`).join('')}</select></label>
       <label>Result value<input class="form-control" name="value" required placeholder="Value and unit"></label>
       <label>Reference range<input class="form-control" name="reference" placeholder="Example: 4.5–11.0"></label>
       <label>Result flag<select class="form-control" name="flag"><option>Normal</option><option>Abnormal</option><option>Critical</option></select></label>

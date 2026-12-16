@@ -168,7 +168,7 @@
 </div>
 
 <!-- ===================== Patient Intake Confirmation Modal ===================== -->
-<div class="modal-overlay" id="patientCredsModal" style="display:none; z-index:110;">
+<div class="modal-overlay" id="patientCredsModal" style="z-index:110;">
   <div class="modal-card" style="max-width:440px; width:92%; text-align:center;">
     <div style="width:52px; height:52px; border-radius:50%; background:var(--color-mint-100); color:var(--color-mint-500); display:flex; align-items:center; justify-content:center; margin:0 auto 1rem;">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -285,9 +285,11 @@
     const btn = document.getElementById('btnSubmitPatient');
     btn.disabled = true;
 
+    const parsedAge = Number(document.getElementById('pAge').value);
+    const safeAge = Number.isFinite(parsedAge) ? Math.max(0, Math.min(150, Math.round(parsedAge))) : 0;
     const patientData = {
       name: document.getElementById('pName').value.trim(),
-      age: Number(document.getElementById('pAge').value),
+      age: safeAge,
       gender: document.getElementById('pGender').value,
       bloodGroup: document.getElementById('pBlood').value,
       phone: document.getElementById('pPhone').value.trim(),

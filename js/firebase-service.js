@@ -1360,7 +1360,11 @@
         patient.status = patient.status || 'Active';
 
         try {
-          await ESH_Firebase.db.collection('patients').doc(patient.mrn).set(patient);
+          await withPromiseTimeout(
+            ESH_Firebase.db.collection('patients').doc(patient.mrn).set(patient),
+            12000,
+            'Saving patient record to Firestore timed out.'
+          );
           ESH_Firebase._markOnline();
           await ESH_Firebase.logAudit(
             'REGISTER_PATIENT',
@@ -1400,12 +1404,16 @@
         delete safeUpdates.portalInvitationExpiresAt;
 
         const docId = current._docId || mrn;
-        await ESH_Firebase.db
-          .collection('patients')
-          .doc(docId)
-          .set(Object.assign({}, safeUpdates, { accessCode: firebase.firestore.FieldValue.delete() }), {
-            merge: true
-          });
+        await withPromiseTimeout(
+          ESH_Firebase.db
+            .collection('patients')
+            .doc(docId)
+            .set(Object.assign({}, safeUpdates, { accessCode: firebase.firestore.FieldValue.delete() }), {
+              merge: true
+            }),
+          12000,
+          'Updating patient record in Firestore timed out.'
+        );
         ESH_Firebase._markOnline();
 
         const updated = Object.assign({}, current, safeUpdates);
@@ -1427,10 +1435,14 @@
         const patient = patients.find((item) => item.mrn === mrn || item._docId === mrn);
         if (!patient) throw new Error(`Patient ${mrn} was not found.`);
 
-        await ESH_Firebase.db
-          .collection('patients')
-          .doc(patient._docId || mrn)
-          .delete();
+        await withPromiseTimeout(
+          ESH_Firebase.db
+            .collection('patients')
+            .doc(patient._docId || mrn)
+            .delete(),
+          12000,
+          'Deleting patient record from Firestore timed out.'
+        );
         ESH_Firebase._markOnline();
         await ESH_Firebase.logAudit(
           'DELETE_PATIENT',
@@ -1494,7 +1506,11 @@
         apt.createdAt = new Date().toISOString();
 
         try {
-          await ESH_Firebase.db.collection('appointments').doc(apt.id).set(apt);
+          await withPromiseTimeout(
+            ESH_Firebase.db.collection('appointments').doc(apt.id).set(apt),
+            12000,
+            'Booking appointment in Firestore timed out.'
+          );
           ESH_Firebase._markOnline();
           await ESH_Firebase.logAudit(
             'CREATE_APPOINTMENT',
@@ -1520,7 +1536,11 @@
         const target = all.find((apt) => apt.id === id || apt._docId === id);
         const docId = target?._docId || id;
 
-        await ESH_Firebase.db.collection('appointments').doc(docId).update({ status });
+        await withPromiseTimeout(
+          ESH_Firebase.db.collection('appointments').doc(docId).update({ status }),
+          12000,
+          'Updating appointment status in Firestore timed out.'
+        );
         ESH_Firebase._markOnline();
         await ESH_Firebase.logAudit('UPDATE_APPOINTMENT', 'Check-In', `Appointment ${id} marked ${status}.`);
 
@@ -1538,7 +1558,11 @@
         const target = all.find((apt) => apt.id === id || apt._docId === id);
         const docId = target?._docId || id;
 
-        await ESH_Firebase.db.collection('appointments').doc(docId).delete();
+        await withPromiseTimeout(
+          ESH_Firebase.db.collection('appointments').doc(docId).delete(),
+          12000,
+          'Deleting appointment from Firestore timed out.'
+        );
         ESH_Firebase._markOnline();
         await ESH_Firebase.logAudit('DELETE_APPOINTMENT', 'Scheduling', `Deleted appointment ${id}.`).catch(
           () => {}
@@ -1590,7 +1614,11 @@
           capacity: Number(dept.capacity) || 20,
           occupied: Number(dept.occupied) || 0
         };
-        await ESH_Firebase.db.collection('departments').doc(id).set(record, { merge: true });
+        await withPromiseTimeout(
+          ESH_Firebase.db.collection('departments').doc(id).set(record, { merge: true }),
+          12000,
+          'Saving department in Firestore timed out.'
+        );
         ESH_Firebase._markOnline();
         await ESH_Firebase.logAudit(
           'SAVE_DEPARTMENT',
@@ -1603,7 +1631,11 @@
       delete: async function (id) {
         await ESH_Firebase.assertStaffAccess('admin');
         if (!id) throw new Error('Department ID is required.');
-        await ESH_Firebase.db.collection('departments').doc(id).delete();
+        await withPromiseTimeout(
+          ESH_Firebase.db.collection('departments').doc(id).delete(),
+          12000,
+          'Deleting department from Firestore timed out.'
+        );
         ESH_Firebase._markOnline();
         await ESH_Firebase.logAudit('DELETE_DEPARTMENT', 'Departments', `Deleted department ${id}.`).catch(
           () => {}
@@ -1648,7 +1680,11 @@
         rx.status = rx.status || 'Active';
 
         try {
-          await ESH_Firebase.db.collection('prescriptions').doc(rx.id).set(rx);
+          await withPromiseTimeout(
+            ESH_Firebase.db.collection('prescriptions').doc(rx.id).set(rx),
+            12000,
+            'Saving prescription to Firestore timed out.'
+          );
           ESH_Firebase._markOnline();
           await ESH_Firebase.logAudit(
             'CREATE_PRESCRIPTION',
@@ -1670,7 +1706,11 @@
       discontinue: async function (id) {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         try {
-          await ESH_Firebase.db.collection('prescriptions').doc(id).update({ status: 'Discontinued' });
+          await withPromiseTimeout(
+            ESH_Firebase.db.collection('prescriptions').doc(id).update({ status: 'Discontinued' }),
+            12000,
+            'Updating prescription in Firestore timed out.'
+          );
           ESH_Firebase._markOnline();
           await ESH_Firebase.logAudit(
             'DISCONTINUE_PRESCRIPTION',
@@ -1694,7 +1734,11 @@
       delete: async function (id) {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!id) throw new Error('Prescription ID is required.');
-        await ESH_Firebase.db.collection('prescriptions').doc(id).delete();
+        await withPromiseTimeout(
+          ESH_Firebase.db.collection('prescriptions').doc(id).delete(),
+          12000,
+          'Deleting prescription from Firestore timed out.'
+        );
         ESH_Firebase._markOnline();
         await ESH_Firebase.logAudit(
           'DELETE_PRESCRIPTION',
@@ -1745,7 +1789,11 @@
         diag.date = diag.date || new Date().toISOString().split('T')[0];
 
         try {
-          await ESH_Firebase.db.collection('diagnoses').doc(diag.id).set(diag);
+          await withPromiseTimeout(
+            ESH_Firebase.db.collection('diagnoses').doc(diag.id).set(diag),
+            12000,
+            'Saving diagnosis to Firestore timed out.'
+          );
           ESH_Firebase._markOnline();
           await ESH_Firebase.logAudit(
             'RECORD_DIAGNOSIS',
@@ -1767,7 +1815,11 @@
       delete: async function (id) {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!id) throw new Error('Diagnosis ID is required.');
-        await ESH_Firebase.db.collection('diagnoses').doc(id).delete();
+        await withPromiseTimeout(
+          ESH_Firebase.db.collection('diagnoses').doc(id).delete(),
+          12000,
+          'Deleting diagnosis from Firestore timed out.'
+        );
         ESH_Firebase._markOnline();
         await ESH_Firebase.logAudit(
           'DELETE_DIAGNOSIS',
@@ -1819,7 +1871,11 @@
         req.status = req.status || 'Ordered';
 
         try {
-          await ESH_Firebase.db.collection('lab_requests').doc(req.id).set(req);
+          await withPromiseTimeout(
+            ESH_Firebase.db.collection('lab_requests').doc(req.id).set(req),
+            12000,
+            'Submitting lab requisition to Firestore timed out.'
+          );
           ESH_Firebase._markOnline();
           await ESH_Firebase.logAudit(
             'ORDER_LAB_TEST',
@@ -1842,7 +1898,11 @@
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'labtech']);
         try {
           const patch = Object.assign({ status }, extra || {});
-          await ESH_Firebase.db.collection('lab_requests').doc(id).set(patch, { merge: true });
+          await withPromiseTimeout(
+            ESH_Firebase.db.collection('lab_requests').doc(id).set(patch, { merge: true }),
+            12000,
+            'Updating lab request status in Firestore timed out.'
+          );
           ESH_Firebase._markOnline();
           await ESH_Firebase.logAudit(
             'UPDATE_LAB_STATUS',
@@ -1866,7 +1926,11 @@
       delete: async function (id) {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!id) throw new Error('Lab request ID is required.');
-        await ESH_Firebase.db.collection('lab_requests').doc(id).delete();
+        await withPromiseTimeout(
+          ESH_Firebase.db.collection('lab_requests').doc(id).delete(),
+          12000,
+          'Deleting lab request from Firestore timed out.'
+        );
         ESH_Firebase._markOnline();
         await ESH_Firebase.logAudit('DELETE_LAB_REQUEST', 'Lab Requests', `Deleted lab request ${id}.`).catch(
           () => {}
@@ -1941,10 +2005,14 @@
         rep.status = rep.status || 'Finalized';
 
         try {
-          await Promise.all([
-            ESH_Firebase.db.collection('reports').doc(rep.id).set(rep),
-            ESH_Firebase.db.collection('medical_reports').doc(rep.id).set(rep)
-          ]);
+          await withPromiseTimeout(
+            Promise.all([
+              ESH_Firebase.db.collection('reports').doc(rep.id).set(rep),
+              ESH_Firebase.db.collection('medical_reports').doc(rep.id).set(rep)
+            ]),
+            12000,
+            'Saving medical report to Firestore timed out.'
+          );
           ESH_Firebase._markOnline();
           await ESH_Firebase.logAudit(
             'GENERATE_REPORT',
@@ -1966,10 +2034,14 @@
       delete: async function (id) {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!id) throw new Error('Report ID is required.');
-        await Promise.all([
-          ESH_Firebase.db.collection('reports').doc(id).delete(),
-          ESH_Firebase.db.collection('medical_reports').doc(id).delete()
-        ]);
+        await withPromiseTimeout(
+          Promise.all([
+            ESH_Firebase.db.collection('reports').doc(id).delete(),
+            ESH_Firebase.db.collection('medical_reports').doc(id).delete()
+          ]),
+          12000,
+          'Deleting medical report from Firestore timed out.'
+        );
         ESH_Firebase._markOnline();
         await ESH_Firebase.logAudit('DELETE_REPORT', 'Medical Reports', `Deleted report ${id}.`).catch(
           () => {}
@@ -2015,7 +2087,11 @@
           createdAt: new Date().toISOString(),
           actorUid: ESH_Firebase.auth.currentUser.uid
         });
-        await ESH_Firebase.db.collection('encounter_notes').doc(id).set(record);
+        await withPromiseTimeout(
+          ESH_Firebase.db.collection('encounter_notes').doc(id).set(record),
+          12000,
+          'Saving encounter note to Firestore timed out.'
+        );
         ESH_Firebase._markOnline();
         await ESH_Firebase.logAudit(
           'ADD_ENCOUNTER_NOTE',
@@ -2116,7 +2192,11 @@
       }
 
       try {
-        await this.db.collection('audit_logs').add(logEntry);
+        await withPromiseTimeout(
+          this.db.collection('audit_logs').add(logEntry),
+          10000,
+          'Audit write timed out.'
+        );
       } catch (e) {
         console.error('[Audit] Failed to write audit record:', e);
       }

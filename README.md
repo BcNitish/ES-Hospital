@@ -1,90 +1,127 @@
 # 🏥 ES Hospital – Patient Record System
 
-A role-based hospital **Patient Record System** built with **HTML5**, **CSS3**, **Vanilla JavaScript**, **Node.js**, **Firebase Authentication**, **Cloud Firestore**, and **Chart.js** (with internal modules branded under **MedIndex**). It manages patient registration (`MRN-XXXXX`), appointments, clinical encounters, laboratory workflows, and a read-only Patient Portal while providing tools to benchmark indexed Firestore search queries and database performance.
+A role-based hospital **Patient Record System** built with **HTML5**, **CSS3**, **Vanilla JavaScript**, **Node.js**, **Firebase Authentication**, **Cloud Firestore**, **Firebase Storage**, and **Chart.js** (with internal modules branded under **MedIndex**). It manages patient registration (`MRN-XXXXX`), appointments, clinical encounters, laboratory workflows, and a read-only Patient Portal while benchmarking indexed Firestore queries and database performance.
+
+> **Disclaimer (Demo System Only):** This project is built for academic DBMS study and demonstration. **Do not store or process real patient data (PHI/PII)** without full regulatory compliance (such as **HIPAA** or India’s **Digital Personal Data Protection [DPDP] Act**), production encryption controls, access governance, and verified encrypted backups.
 
 ## 📦 Technologies
 
-- `HTML5` — Multi-page semantic UI across staff, clinical, lab, admin, and patient portal screens
+- `HTML5` — Multi-page semantic UI using the shared [js/app-shell.js](js/app-shell.js) header, sidebar, and footer component
 - `CSS3` — Custom stylesheets, responsive design, and persistent Light/Dark mode theming
-- `JavaScript` — Frontend routing, role guards, charts, query timing, and Firebase client logic
-- `Node.js` — Custom HTTP server (`server.js`) serving static pages and backend `/api/*` endpoints
-- `Firebase Authentication` — Email/password login, password resets, email verification, and custom role claims
-- `Cloud Firestore` — Real-time NoSQL database for `staff`, `patients`, `appointments`, `departments`, clinical, and lab records
-- `Firebase Admin SDK` — Trusted user creation, role approvals, invites, and Patient Portal verification
-- `Firestore Security Rules` — Server-enforced RBAC rules ([firestore.rules](firestore.rules)) with default-deny protection
-- `Chart.js` — Role-specific overview/workload charts and status distribution analytics (`v4.4.1`)
+- `JavaScript` — Vanilla client logic, role guards, live Chart.js aggregations, query timing, and Firebase SDK integration
+- `Node.js` — Custom HTTP server ([server.js](server.js)) with `helmet` security headers, rate limiting, and `/api/*` endpoints
+- `Firebase Authentication` — Email/password sign-in, password resets, email verification, and custom role claims
+- `Cloud Firestore` — Real-time NoSQL storage for `staff`, `patients`, `appointments`, `departments`, clinical, lab, and `audit_logs` records
+- `Firebase Storage` — Binary PDF, PNG, and JPG storage for lab report uploads ([storage.rules](storage.rules)) with legacy base64 migration
+- `Firebase Admin SDK` — Privileged account creation, custom claims, invites, audit logging, and Patient Portal APIs
+- `Firestore & Storage Rules` — Server-enforced RBAC rules ([firestore.rules](firestore.rules), [storage.rules](storage.rules)) with default-deny catch-all
+- `Chart.js` — Role-specific live Firestore charts (`v4.4.1`) in [js/charts.js](js/charts.js)
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+  User["Browser (Vanilla HTML/CSS/JS + app-shell.js)"]
+  Node["Node.js Server (server.js + helmet + Rate Limits)"]
+  Auth["Firebase Auth (ID Tokens & Custom Claims)"]
+  DB["Cloud Firestore (firestore.rules)"]
+  Store["Firebase Storage (storage.rules)"]
+
+  User -- "Static pages & /api/* (Bearer JWT)" --> Node
+  User -- "Sign-in & Token Refresh" --> Auth
+  User -- "Role-Scoped Queries & Audit Views" --> DB
+  User -- "Lab Report Uploads (PDF/PNG/JPG)" --> Store
+  Node -- "Admin SDK (Claims, Invites, Portal APIs)" --> Auth
+  Node -- "Admin SDK (Privileged Reads/Writes & Audits)" --> DB
+```
+
+- **Defense in Depth:** `PAGE_ROLE_ACCESS` in [js/app.js](js/app.js) only controls UI navigation. Authoritative authorization is enforced inside [firestore.rules](firestore.rules), [storage.rules](storage.rules), and [server.js](server.js).
 
 ## 🦄 Features
 
 Here's what you can do with **ES Hospital – Patient Record System**:
 
-- **Role-Based Dashboards & Access Control:** Opens tailored views for **Admin**, **Doctor**, **Receptionist**, and **Lab Technician** accounts on [dashboard.html](dashboard.html), enforcing route guards (`PAGE_ROLE_ACCESS` in [js/app.js](js/app.js)) alongside live Firestore KPI cards and notifications.
-- **Staff Auth, Approvals & Admin Bootstrap:** Supports staff sign-in with Remember Me and reset emails, approval-gated sign-ups with live 5-rule password validation ([js/password-strength.js](js/password-strength.js)), and dedicated Administrator registration ([admin-register.html](admin-register.html)) via first-admin setup, `ADMIN_SIGNUP_CODE`, or 24-hour invite links.
-- **Patient Registration & Directory:** Generates `MRN-XXXXX` patient IDs with `+91` phone formatting and emergency contacts ([patient-registration.html](patient-registration.html)), paired with a searchable, paginated Patient Directory ([patients.html](patients.html)) supporting CRUD edits and Patient Portal access links.
-- **Smart Indexed Search & Database Index Analyzer:** Measures patient/staff search latency with `performance.now()` and quick filter chips ([search.html](search.html)), while Admins can compare full collection scans vs. filtered `limit(100)` Firestore queries and inspect composite index recommendations ([index-analyzer.html](index-analyzer.html)).
-- **Appointments & Arrival Check-In:** Handles booking and filtering ([appointments.html](appointments.html)) alongside a numbered arrival queue transitioning visits through `Scheduled`, `Checked-In`, `In Consultation`, and `Completed` ([check-in.html](check-in.html)).
-- **Clinical & Medical Records:** Enables doctors to record longitudinal Medical History timelines ([medical-history.html](medical-history.html)), ICD-10 Diagnoses ([diagnosis.html](diagnosis.html)), printable Prescriptions ([prescriptions.html](prescriptions.html)), Lab Test Orders ([lab-requests.html](lab-requests.html)), and printable Clinical Reports ([reports.html](reports.html)).
-- **End-to-End Laboratory Workflow:** Processes diagnostic orders sequentially across [pending-tests.html](pending-tests.html), [sample-management.html](sample-management.html), [enter-results.html](enter-results.html) (`Normal`, `Abnormal`, `Critical`), [upload-reports.html](upload-reports.html) (inline base64 up to `500KB` or metadata fallback), and [lab-history.html](lab-history.html).
-- **Offline Clinical Lookup & Analytics:** Provides a keyword-scoring lookup over a built-in clinical knowledge base with SOAP note export and per-user Firestore history ([ai-search.html](ai-search.html)), plus live status breakdowns on [analytics.html](analytics.html) (Admin & Doctor views; restricted notice for Receptionist & Lab Tech).
-- **System Administration & Patient Portal:** Gives Admins staff directory CRUD ([staff.html](staff.html)), department occupancy cards ([departments.html](departments.html)), Cloud Firestore `audit_logs` ([audit-logs.html](audit-logs.html)), and a Firebase Backend Manager ([system-settings.html](system-settings.html)), while giving patients read-only access to their records on [patient-portal.html](patient-portal.html).
+- **Role-Based Dashboards & Access Control:** Tailored views for **Admin**, **Doctor**, **Receptionist**, and **Lab Technician** accounts on [dashboard.html](dashboard.html) with live Firestore KPIs, live Chart.js aggregations, and shared shell markup rendered by [js/app-shell.js](js/app-shell.js).
+- **Staff Auth, Approvals & Admin Bootstrap:** Supports staff sign-in, approval-gated sign-ups with live 5-rule password validation ([js/password-strength.js](js/password-strength.js)), constant-time `ADMIN_SIGNUP_CODE` verification with failure lockout, and Administrator registration ([admin-register.html](admin-register.html)) via bootstrap, invite code, or 24-hour single-use invite links.
+- **Patient Registration & Directory:** Generates `MRN-XXXXX` patient IDs with `+91` phone formatting ([patient-registration.html](patient-registration.html)) and manages filterable, paginated patient records and Patient Portal provisioning ([patients.html](patients.html)).
+- **Smart Search & Database Index Analyzer:** Measures search latency in milliseconds ([search.html](search.html)) across patient records (or lab orders for Lab Technicians), while Admins benchmark full scans vs. filtered `limit(100)` Firestore queries on [index-analyzer.html](index-analyzer.html).
+- **Appointments & Arrival Check-In:** Handles booking ([appointments.html](appointments.html)) and queue progression through `Scheduled`, `Checked-In`, `In Consultation`, and `Completed` ([check-in.html](check-in.html)).
+- **Clinical & Medical Records:** Longitudinal Medical History ([medical-history.html](medical-history.html)), ICD-10 Diagnoses ([diagnosis.html](diagnosis.html)), printable Prescriptions ([prescriptions.html](prescriptions.html)), Lab Test Orders ([lab-requests.html](lab-requests.html)), and printable Clinical Reports ([reports.html](reports.html)).
+- **End-to-End Laboratory Workflow & Storage Uploads:** Processes orders across [pending-tests.html](pending-tests.html), [sample-management.html](sample-management.html), [enter-results.html](enter-results.html) (`Normal`, `Abnormal`, `Critical`), [upload-reports.html](upload-reports.html) (uploading validated PDF, PNG, and JPG files up to `10 MB` to **Firebase Storage** with one-click migration for legacy base64 reports), and [lab-history.html](lab-history.html).
+- **Clinical Lookup (Keyword-Based Reference) & Analytics:** Provides keyword-matched educational reference lookups with SOAP summary export and a clear non-medical-advice disclaimer ([ai-search.html](ai-search.html)), plus live status breakdowns on [analytics.html](analytics.html).
+- **Audit Logging & Patient Portal:** Logs creates, updates, deletes, server portal access, and record views (`VIEW_*`) into `audit_logs` ([audit-logs.html](audit-logs.html)), manages staff/departments ([staff.html](staff.html), [departments.html](departments.html), [system-settings.html](system-settings.html)), and serves a read-only Patient Portal on [patient-portal.html](patient-portal.html).
 
 ## 👨🏽‍🍳 The Process
 
-We started by designing clean multi-page **HTML5** and **CSS3** templates (`css/style.css`, `css/dashboard.css`, `css/lab.css`, `css/patient-portal.css`, `css/responsive.css`) with a persistent Light/Dark theme toggle so every hospital department shared a unified interface.
+We started with modular multi-page **HTML5** and **CSS3** templates (`css/style.css`, `css/dashboard.css`, `css/lab.css`, `css/patient-portal.css`, `css/responsive.css`) and later unified header, sidebar, and footer markup into [js/app-shell.js](js/app-shell.js).
 
-Next, we built client-side **JavaScript** controllers and wrapped **Cloud Firestore** CRUD operations inside [js/firebase-service.js](js/firebase-service.js) to store `staff`, `patients`, `appointments`, `departments`, `diagnoses`, `prescriptions`, `lab_requests`, `lab_samples`, `lab_results`, and `reports`.
+Next, we structured **Cloud Firestore** collections inside [js/firebase-service.js](js/firebase-service.js) and added a **Node.js** server ([server.js](server.js)) using the **Firebase Admin SDK** and `helmet` for `.env` injection, first-admin bootstrap, timing-safe admin code checks, rate limits, staff approvals, and read-only Patient Portal APIs.
 
-To solve the first-run problem where no Administrator exists yet to approve new sign-ups, we added a **Node.js** server ([server.js](server.js)) powered by the **Firebase Admin SDK**. This handles `.env` config loading via `/api/firebase-config`, first-admin bootstrap detection, `ADMIN_SIGNUP_CODE` / 24-hour single-use invite links, staff approvals/deletions, strong password checks, and read-only Patient Portal APIs.
+We hardened database and file boundaries in [firestore.rules](firestore.rules) and [storage.rules](storage.rules)—isolating patient self-reads (`portalUid`), scoping clinical/lab/front-desk collections by role, preventing self-modification of `role`/`status`/`sessionVersion`, validating schemas, and migrating lab file uploads from base64 strings to Firebase Storage.
 
-With authentication in place, we locked down collections using [firestore.rules](firestore.rules)—verifying `staff` custom token claims, active staff profiles, and `sessionVersion`—and mapped page-level navigation rules (`PAGE_ROLE_ACCESS` in [js/app.js](js/app.js)).
-
-Finally, we layered on role-specific workflows for doctors, receptionists, lab technicians, and patients, and added **Chart.js** visualizations ([js/charts.js](js/charts.js)), millisecond search timing ([search.html](search.html)), and the **Database Index Analyzer** ([index-analyzer.html](index-analyzer.html)).
+Finally, we replaced static chart placeholders in [js/charts.js](js/charts.js) with live Firestore aggregations, wired audit logging across mutations and record views, and added Jest + Firebase Emulator rule test suites and GitHub Actions CI.
 
 ## 📚 What We Learned
 
-During this project, we gained practical experience connecting frontend hospital workflows, authentication security, and database performance tooling:
+During this project, we gained practical experience connecting frontend hospital workflows, security hardening, and automated testing:
 
 ### 🔐 Role-Based Security & Custom Claims:
-- **Server-Side Enforcement:** Combining Firebase custom claims (`staff`, `role`, `sessionVersion`) with active staff document lookups in [firestore.rules](firestore.rules) taught us how to prevent unauthorized collection reads even outside the UI.
-- **Bootstrap Workflows:** Building [admin-register.html](admin-register.html) and `/api/auth/bootstrap-status` showed how to securely register the initial Administrator while gating later admin creation behind invite codes or approvals.
+- **Authoritative Backend Boundaries:** Client checks in [js/app.js](js/app.js) only improve UX; real isolation comes from custom claims (`staff`, `role`, `sessionVersion`), [firestore.rules](firestore.rules), [storage.rules](storage.rules), and token-verified endpoints in [server.js](server.js).
+- **Rate Limits & Timing-Safe Secrets:** Combining `crypto.timingSafeEqual`, repeated-failure lockouts, and per-endpoint rate limiting prevents brute-forcing setup codes and invite endpoints.
 
-### 🔍 Indexed Queries & Latency Measurement:
-- **Full Scans vs. Filtered Queries:** Creating [index-analyzer.html](index-analyzer.html) and [search.html](search.html) gave us hands-on experience measuring query latency with `performance.now()` and comparing full collection fetches against filtered `limit(100)` Firestore queries.
-
-### 🩺 Multi-Collection Clinical Data Modeling:
-- **Consistent Patient Linking:** Connecting each generated `MRN-XXXXX` patient ID cleanly across appointments, check-ins, encounter notes, diagnoses, prescriptions, and lab pipelines required unified service helpers in [js/firebase-service.js](js/firebase-service.js).
-
-### 🛡️ Isolating Privileged Admin Endpoints:
-- **Node.js + Firebase Admin SDK:** Keeping user management, staff deletion, Patient Portal provisioning, and service-account credentials inside [server.js](server.js) ensured sensitive privileges stayed on the backend rather than in browser scripts.
+### 🔍 Indexed Queries, Live Charts & Auditing:
+- **Live Aggregations & Performance Benchmarking:** Building [index-analyzer.html](index-analyzer.html), [search.html](search.html), and live queries in [js/charts.js](js/charts.js) showed the real cost of full scans vs. filtered queries and how to derive metrics directly from Firestore.
+- **Complete Audit Trails:** Recording both mutations and `VIEW_*` record accesses (`audit_logs`) makes patient data visibility accountable.
 
 ### 📈 Overall Growth:
-Building **ES Hospital** helped us connect UI engineering, multi-role authentication, NoSQL schema design, and query performance analysis into one working application—turning separate HTML, CSS, JavaScript, Node.js, and Firebase concepts into a cohesive hospital management workflow.
+Building **ES Hospital** connected UI component design, multi-role authentication, Firebase Storage uploads, automated security rule testing, and CI hygiene into a cohesive healthcare workflow prototype.
 
 ## 💭 How Can It Be Improved?
 
-- Integrate dedicated object storage (such as Firebase Storage) in [upload-reports.html](upload-reports.html) so PDF and imaging attachments larger than `500KB` store full files instead of falling back to metadata.
-- Replace the baseline static trend series in [js/charts.js](js/charts.js) with live aggregated time-series queries from Cloud Firestore.
-- Connect [ai-search.html](ai-search.html) to a live clinical reference API rather than relying solely on local keyword scoring over `CLINICAL_KNOWLEDGE_BASE`.
-- Expand [index-analyzer.html](index-analyzer.html) to inspect live deployed Cloud Firestore index configurations alongside client-side benchmark timings.
-- Add automated unit and end-to-end tests covering authentication, role guards, staff approvals, and clinical CRUD modules.
+- Connect [ai-search.html](ai-search.html) to vetted clinical guidelines APIs rather than local static keyword matching.
+- Upgrade [index-analyzer.html](index-analyzer.html) to inspect deployed Cloud Firestore composite index status via GCP management APIs.
+- Add automated browser end-to-end tests (such as Playwright) covering full multi-role UI flows on top of the Jest and Firestore Emulator suites.
 
 ## 🚦 Running the Project
 
-To run the project in your local environment, follow these steps:
+To run the project locally:
 
-1. Clone the repository to your local machine:
+1. Clone the repository:
    ```bash
    git clone https://github.com/BcNitish/ES-Hospital.git
    cd ES-Hospital
    ```
-2. Copy `.env.example` to `.env` and fill in your Firebase Web SDK keys, Admin SDK service-account path, and optional `ADMIN_SIGNUP_CODE` (see [FIREBASE_SETUP.md](FIREBASE_SETUP.md)).
-3. Enable **Email/Password Authentication** and **Cloud Firestore** in your Firebase Console, and apply [firestore.rules](firestore.rules).
-4. Install dependencies and start the **Node.js** server (required for `.env` injection and `/api/*` auth, admin, staff, and Patient Portal endpoints):
+2. Copy `.env.example` to `.env` and fill in your Firebase Web SDK keys (including `FIREBASE_STORAGE_BUCKET`), Admin SDK service-account path, and optional `ADMIN_SIGNUP_CODE` (see [FIREBASE_SETUP.md](FIREBASE_SETUP.md)).
+3. In Firebase Console, enable **Email/Password Authentication**, **Cloud Firestore**, and **Firebase Storage**, then deploy [firestore.rules](firestore.rules) and [storage.rules](storage.rules).
+4. Install dependencies and start the **Node.js** server:
    ```bash
    npm install
    npm start
    ```
-5. Open `http://localhost:3000` in your browser *(or run `python -m http.server 8000` and open `http://localhost:8000` for static preview without Node backend routes; do not open `.html` files directly by double-clicking `file://`)*.
+5. Open `http://127.0.0.1:3000` (or `http://localhost:3000`) in your browser. *(Do not open `.html` files directly via `file://`.)*
+
+## 🧪 Tests & Code Quality
+
+- **Syntax & Jest server/role suite:**
+  ```bash
+  npm test
+  ```
+- **Firestore Security Rules emulator suite** *(requires Java and Firebase CLI — loads [firebase.json](firebase.json) + [firestore.rules](firestore.rules) and tests allowed/denied access across all roles and collections)*:
+  ```bash
+  npm run test:rules
+  ```
+- **Lint & formatting:**
+  ```bash
+  npm run lint
+  npm run format:check
+  ```
+- CI automatically runs `npm ci`, `npm run format:check`, `npm run lint`, `npm test`, and Firestore Emulator rule tests on every push via [.github/workflows/ci.yml](.github/workflows/ci.yml).
+
+## 🤝 Security, Contributing & License
+
+- Read [SECURITY.md](SECURITY.md) before reporting vulnerabilities or deploying.
+- Follow [CONTRIBUTING.md](CONTRIBUTING.md) when submitting pull requests.
+- Licensed under the [MIT License](LICENSE).
 
 ## 🖼️ Demo
 

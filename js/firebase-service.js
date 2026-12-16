@@ -790,7 +790,7 @@
         try {
           await ESH_Firebase.db.collection('patients').doc(patient.mrn).set(patient);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('REGISTER_PATIENT', 'Patient Intake', `New patient registered: ${patient.name} (${patient.mrn}).`);
+          await ESH_Firebase.logAudit('REGISTER_PATIENT', 'Patient Intake', `New patient registered: ${patient.name} (${patient.mrn}).`, patient.mrn);
         } catch (e) {
           console.error('[Patients] Firestore save error:', e);
           throw e;
@@ -832,7 +832,7 @@
         const updated = Object.assign({}, current, safeUpdates);
         patients[index] = updated;
         localStorage.setItem('esh_patients_cache', JSON.stringify(patients));
-        await ESH_Firebase.logAudit('UPDATE_PATIENT', 'Patient Directory', `Updated patient ${updated.name || mrn} (${mrn}).`);
+        await ESH_Firebase.logAudit('UPDATE_PATIENT', 'Patient Directory', `Updated patient ${updated.name || mrn} (${mrn}).`, mrn);
         return updated;
       },
 
@@ -845,7 +845,7 @@
 
         await ESH_Firebase.db.collection('patients').doc(patient._docId || mrn).delete();
         ESH_Firebase._markOnline();
-        await ESH_Firebase.logAudit('DELETE_PATIENT', 'Patient Directory', `Deleted patient ${patient.name || mrn} (${patient.mrn || mrn}).`);
+        await ESH_Firebase.logAudit('DELETE_PATIENT', 'Patient Directory', `Deleted patient ${patient.name || mrn} (${patient.mrn || mrn}).`, patient.mrn || mrn);
         localStorage.setItem('esh_patients_cache', JSON.stringify(patients.filter(item => item.mrn !== patient.mrn && item._docId !== patient._docId)));
       },
 
@@ -892,7 +892,7 @@
         try {
           await ESH_Firebase.db.collection('appointments').doc(apt.id).set(apt);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('CREATE_APPOINTMENT', 'Scheduling', `Appointment ${apt.id} booked for ${apt.patientName}.`);
+          await ESH_Firebase.logAudit('CREATE_APPOINTMENT', 'Scheduling', `Appointment ${apt.id} booked for ${apt.patientName}.`, apt.mrn);
         } catch (e) {
           console.error('[Appointments] Firestore save error:', e);
           throw e;
@@ -1019,7 +1019,7 @@
         try {
           await ESH_Firebase.db.collection('prescriptions').doc(rx.id).set(rx);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('CREATE_PRESCRIPTION', 'Prescriptions', `Issued ${rx.medication} for ${rx.patientName} (${rx.id})`);
+          await ESH_Firebase.logAudit('CREATE_PRESCRIPTION', 'Prescriptions', `Issued ${rx.medication} for ${rx.patientName} (${rx.id})`, rx.mrn);
         } catch (e) {
           console.error('[Prescriptions] Firestore save error:', e);
           throw e;
@@ -1094,7 +1094,7 @@
         try {
           await ESH_Firebase.db.collection('diagnoses').doc(diag.id).set(diag);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('RECORD_DIAGNOSIS', 'Clinical Diagnosis', `Recorded ${diag.condition} (${diag.icdCode || 'ICD'}) for ${diag.patientName}`);
+          await ESH_Firebase.logAudit('RECORD_DIAGNOSIS', 'Clinical Diagnosis', `Recorded ${diag.condition} (${diag.icdCode || 'ICD'}) for ${diag.patientName}`, diag.mrn);
         } catch (e) {
           console.error('[Diagnoses] Firestore save error:', e);
           throw e;
@@ -1150,7 +1150,7 @@
         try {
           await ESH_Firebase.db.collection('lab_requests').doc(req.id).set(req);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('ORDER_LAB_TEST', 'Lab Requests', `Ordered test ${req.testName} (${req.urgency || 'Routine'}) for ${req.patientName}`);
+          await ESH_Firebase.logAudit('ORDER_LAB_TEST', 'Lab Requests', `Ordered test ${req.testName} (${req.urgency || 'Routine'}) for ${req.patientName}`, req.mrn);
         } catch (e) {
           console.error('[Lab Requests] Firestore save error:', e);
           throw e;
@@ -1254,7 +1254,7 @@
             ESH_Firebase.db.collection('medical_reports').doc(rep.id).set(rep)
           ]);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('GENERATE_REPORT', 'Medical Reports', `Generated report ${rep.title} for ${rep.patientName} (${rep.id})`);
+          await ESH_Firebase.logAudit('GENERATE_REPORT', 'Medical Reports', `Generated report ${rep.title} for ${rep.patientName} (${rep.id})`, rep.mrn);
         } catch (e) {
           console.error('[Reports] Firestore save error:', e);
           throw e;
@@ -1308,7 +1308,7 @@
         });
         await ESH_Firebase.db.collection('encounter_notes').doc(id).set(record);
         ESH_Firebase._markOnline();
-        await ESH_Firebase.logAudit('ADD_ENCOUNTER_NOTE', 'Medical History', `Added encounter note "${record.title}" for ${record.mrn}`);
+        await ESH_Firebase.logAudit('ADD_ENCOUNTER_NOTE', 'Medical History', `Added encounter note "${record.title}" for ${record.mrn}`, record.mrn);
         return record;
       }
     },
@@ -1351,21 +1351,26 @@
     },
 
     /**
-     * Audit Log writer
+     * Audit Log writer (Create / Update / Delete / Record View)
      */
-    logAudit: async function (action, module, details) {
+    _recentViewLogs: new Map(),
+
+    logAudit: async function (action, module, details, targetMrn) {
       await this.assertStaffAccess();
       const user = this.auth.currentUser;
       const token = await user.getIdTokenResult();
       const logEntry = {
-        action: action,
-        module: module,
-        details: details,
+        action: String(action || 'ACTIVITY').slice(0, 64),
+        module: String(module || 'System').slice(0, 120),
+        details: String(details || '').slice(0, 2000),
         actorUid: user.uid,
         actorName: user.displayName || 'Staff member',
         actorRole: token.claims.role,
         timestamp: new Date().toISOString()
       };
+      if (targetMrn && typeof targetMrn === 'string' && targetMrn.trim()) {
+        logEntry.targetMrn = targetMrn.trim().slice(0, 64);
+      }
 
       try {
         await this.db.collection('audit_logs').add(logEntry);
@@ -1382,6 +1387,16 @@
       } catch (e) {
         console.error('[Audit] Could not update local audit cache:', e);
       }
+    },
+
+    logRecordView: async function (module, targetMrn, details) {
+      const key = `${module || ''}:${targetMrn || 'list'}`;
+      const now = Date.now();
+      const lastLogged = this._recentViewLogs.get(key) || 0;
+      if (now - lastLogged < 10000) return;
+      this._recentViewLogs.set(key, now);
+      const action = `VIEW_${String(module || 'RECORD').toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 48)}`;
+      return this.logAudit(action, module || 'Patient Records', details || `Viewed record ${targetMrn || ''}`.trim(), targetMrn);
     },
 
     /**

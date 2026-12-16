@@ -38,35 +38,9 @@
 </head>
 <body>
 
-<div class="app-shell no-sidebar">
+<div class="app-shell no-sidebar" data-page-title="Lab Requests" data-page-crumb="Pathology &amp; Diagnostics / Lab Orders">
   <!-- ===================== Main column ===================== -->
   <div class="main-col">
-    <header class="topbar">
-      <div class="topbar-left">
-        <button class="btn-icon mobile-menu-btn" aria-label="Open menu">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        </button>
-        <div class="avatar" id="sbAvatar">--</div>
-        <div class="topbar-user-block">
-          <div class="topbar-doctor-header">
-            <h1 class="topbar-doctor-name" id="sbUserName">—</h1>
-            <span class="topbar-doctor-role" id="sbUserRole">—</span>
-          </div>
-          <div class="crumb topbar-page-crumb">
-            <span class="topbar-page-tag">Lab Requests</span>
-            <span class="crumb-separator">·</span>
-            <span class="crumb-sub">Pathology & Diagnostics / Lab Orders</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="topbar-right">
-        <button class="btn-icon theme-toggle" aria-label="Toggle dark mode">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        </button>
-        <button class="btn btn-outline btn-sm" id="logoutBtn">Sign out</button>
-      </div>
-    </header>
 
     <main class="content">
       <div class="page-header">
@@ -280,6 +254,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 <script src="js/firebase-config.js"></script>
 <script src="js/firebase-service.js"></script>
+<script src="js/app-shell.js"></script>
 <script src="js/app.js"></script>
 <script>
   requireAuth();
@@ -426,6 +401,7 @@
     }
 
     openModal('modalViewLab');
+    window.ESH_Firebase?.logRecordView?.('Lab Requests', l.mrn, `Viewed lab request ${l.id} (${l.testName}) for ${l.patientName || l.mrn}.`).catch(() => {});
   };
 
   window.markLabComplete = async function() {

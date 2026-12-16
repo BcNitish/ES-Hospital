@@ -409,6 +409,24 @@ async function findPatientConflictForUidOrEmail(app, uid, email) {
   return false;
 }
 
+async function writeServerAuditLog(app, { action, module, details, actorUid, actorName, actorRole, targetMrn }) {
+  try {
+    const entry = {
+      action: String(action || 'SERVER_ACTION').slice(0, 64),
+      module: String(module || 'System').slice(0, 120),
+      details: String(details || '').slice(0, 2000),
+      actorUid: String(actorUid || 'system').slice(0, 128),
+      actorName: String(actorName || 'System').slice(0, 120),
+      actorRole: String(actorRole || 'system').slice(0, 32),
+      timestamp: new Date().toISOString()
+    };
+    if (targetMrn) entry.targetMrn = String(targetMrn).slice(0, 64);
+    await app.firestore().collection('audit_logs').add(entry);
+  } catch (err) {
+    console.warn('[audit] Server audit write failed:', err && err.message ? err.message : err);
+  }
+}
+
 async function findPatientRecordByMrn(app, mrn) {
   const patients = app.firestore().collection('patients');
   const direct = await patients.doc(mrn).get();
@@ -528,6 +546,15 @@ async function createPatientInvitation(req, res) {
     portalInvitationHash: createHash('sha256').update(token).digest('hex'),
     portalInvitationExpiresAt: Date.now() + 24 * 60 * 60 * 1000
   }, { merge: true });
+  await writeServerAuditLog(app, {
+    action: 'CREATE_PATIENT_INVITE',
+    module: 'Patient Portal',
+    details: `Created Patient Portal invitation link for ${mrn}.`,
+    actorUid: user.uid,
+    actorName: decoded.staffName || user.displayName || user.email,
+    actorRole: decoded.role,
+    targetMrn: mrn
+  });
   sendJson(res, 200, { token, expiresInSeconds: 24 * 60 * 60 });
 }
 
@@ -583,6 +610,15 @@ async function provisionPatientPortal(req, res) {
     portalInvitationHash: null,
     portalInvitationExpiresAt: null
   }, { merge: true });
+  await writeServerAuditLog(app, {
+    action: 'PROVISION_PATIENT_PORTAL',
+    module: 'Patient Portal',
+    details: `Provisioned active Patient Portal account for ${mrn}.`,
+    actorUid: user.uid,
+    actorName: decoded.staffName || user.displayName || user.email,
+    actorRole: decoded.role,
+    targetMrn: mrn
+  });
   sendJson(res, 200, { status: 'active', email });
 }
 
@@ -607,6 +643,15 @@ async function revokePatientPortal(req, res) {
   if (portalUid) {
     await app.auth().revokeRefreshTokens(portalUid).catch(() => {});
   }
+  await writeServerAuditLog(app, {
+    action: 'REVOKE_PATIENT_PORTAL',
+    module: 'Patient Portal',
+    details: `Revoked Patient Portal access for ${mrn}.`,
+    actorUid: user.uid,
+    actorName: decoded.staffName || user.displayName || user.email,
+    actorRole: decoded.role,
+    targetMrn: mrn
+  });
   sendJson(res, 200, { status: 'revoked' });
 }
 
@@ -790,6 +835,15 @@ async function patientSelfSignup(req, res) {
   if (age !== null) newPatient.age = age;
 
   await patients.doc(mrn).set(newPatient);
+  await writeServerAuditLog(app, {
+    action: 'PATIENT_SELF_SIGNUP',
+    module: 'Patient Portal',
+    details: `Patient self-registered via portal (${mrn}).`,
+    actorUid: user.uid,
+    actorName: name,
+    actorRole: 'patient',
+    targetMrn: mrn
+  });
   sendJson(res, 201, {
     status: user.emailVerified ? 'active' : 'verification_required',
     mrn
@@ -823,6 +877,15 @@ async function getPatientPortalRecords(req, res) {
   const mergedReports = Array.from(new Map(
     primaryReports.concat(legacyReports).map(item => [item.id, item])
   ).values());
+  await writeServerAuditLog(app, {
+    action: 'VIEW_PATIENT_PORTAL_RECORDS',
+    module: 'Patient Portal',
+    details: `Patient accessed own portal medical summary (${mrn}).`,
+    actorUid: user.uid,
+    actorName: patient.name || user.displayName || user.email,
+    actorRole: 'patient',
+    targetMrn: mrn
+  });
   sendJson(res, 200, { patient: patientProfile(patient), appointments, diagnoses, prescriptions, labRequests, reports: mergedReports });
 }
 
@@ -1630,7 +1693,7 @@ function isAllowedStaticPath(relativePath) {
   if (pathParts.length === 1) {
     if (ALLOWED_HTML_ROOT_PAGES.has(baseLower)) return true;
     if (ALLOWED_ROOT_IMAGE_EXTS.has(extLower)) return true;
-    if (baseLower === 'firestore.rules') return true;
+    if (baseLower === 'firestore.rules' || baseLower === 'storage.rules') return true;
     return false;
   }
 

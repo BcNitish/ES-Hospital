@@ -11,9 +11,10 @@
     "test:server": "jest tests/server.test.js",
     "test:rules": "jest tests/firestore.rules.test.js",
     "test": "npm run test:syntax && jest tests/server.test.js",
-    "lint": "eslint server.js js tests",
-    "format": "prettier --write \"server.js\" \"js/**/*.js\" \"tests/**/*.js\"",
-    "format:check": "prettier --check \"server.js\" \"js/**/*.js\" \"tests/**/*.js\"",
+    "check:setup": "node scripts/check-setup.js",
+    "lint": "eslint server.js js scripts tests",
+    "format": "prettier --write \"server.js\" \"js/**/*.js\" \"scripts/**/*.js\" \"tests/**/*.js\"",
+    "format:check": "prettier --check \"server.js\" \"js/**/*.js\" \"scripts/**/*.js\" \"tests/**/*.js\"",
     "start": "node server.js",
     "dev": "start http://localhost:3000 & node server.js"
   },

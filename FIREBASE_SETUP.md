@@ -5,19 +5,21 @@ MedIndex uses Firebase Authentication for staff and patient identities, Firebase
 ## Prerequisites
 
 - Node.js 20 or newer.
-- A Firebase project with Email/Password Authentication enabled and Cloud Firestore created.
-- The app served through `node server.js`; do not open the HTML files directly or host this build as static files.
+- A Firebase project with **Authentication** (Email/Password), **Cloud Firestore**, and **Firebase Storage** enabled.
+- The app served through `node server.js` (`npm start`); do not open `.html` files directly via `file://` or host this build as static files.
 
-## Configure the Firebase project
+## Configure the Firebase project (what you change for your system)
 
-1. In Firebase Console, open **Build > Authentication** and select **Get started** if Authentication has not been initialized for this project. Then open **Sign-in method**, enable **Email/Password**, and save. Without this, Firebase Auth returns `auth/configuration-not-found` or `auth/operation-not-allowed`.
-2. Add the deployed app's hostname under **Authentication > Settings > Authorized domains** so Firebase can return patients to the invitation link after email verification.
-3. Create Cloud Firestore in production mode.
-4. Copy the rules from [`firestore.rules`](./firestore.rules) into **Firestore > Rules** and publish them. Do not use test mode or public read/write rules.
-5. Register a Firebase Web App and copy its public web configuration values to `.env` (see [`.env.example`](./.env.example)).
-6. Create a Firebase service account for the Node server. Store its JSON in a secret manager and provide it as `FIREBASE_SERVICE_ACCOUNT_JSON`, or save the downloaded JSON as `secrets/firebase-admin.json` and set `GOOGLE_APPLICATION_CREDENTIALS=./secrets/firebase-admin.json` in `.env`. The `secrets/` folder and common service-account JSON filenames are ignored by Git. Never put service-account credentials in client code, commit them, or expose them to the browser.
-7. Set `FIREBASE_ADMIN_EMAILS` to a comma-separated list of the hospital administrator email addresses. For a single local administrator, `ADMIN_EMAIL` is also accepted. `FIREBASE_ADMIN_EMAILS` takes precedence if both are set. This allowlist is the authority for administrator access; never allow users to self-assign the admin role.
-8. Start the server with `npm start`. Deploy behind HTTPS and configure environment secrets in the hosting platform.
+1. In Firebase Console, click **Add project** (or select your project).
+2. Open **Build > Authentication**, select **Get started**, then under **Sign-in method** enable **Email/Password** and click **Save**. Without this, Firebase Auth returns `auth/configuration-not-found` or `auth/operation-not-allowed`.
+3. Add any custom hosting domain under **Authentication > Settings > Authorized domains** (`localhost` and `127.0.0.1` are enabled by default).
+4. Open **Build > Firestore Database**, click **Create database**, and start in **Production mode**.
+5. Open the **Rules** tab in Firestore Database, paste the contents of [`firestore.rules`](./firestore.rules), and click **Publish**. Do not use test mode or public read/write rules.
+6. Open **Build > Storage**, click **Get started**, then open the **Rules** tab, paste [`storage.rules`](./storage.rules), and click **Publish** (required for PDF/PNG/JPG lab report uploads).
+7. Open **Project Settings > General > Your apps**, add a **Web app (`</>`)**, and copy its config values (`apiKey`, `authDomain`, `projectId`, `storageBucket`, `messagingSenderId`, `appId`, `measurementId`) into your `.env` file (copied from [`.env.example`](./.env.example)).
+8. Open **Project Settings > Service accounts**, click **Generate new private key**, and save the downloaded JSON file to `secrets/firebase-admin.json` (with `GOOGLE_APPLICATION_CREDENTIALS=./secrets/firebase-admin.json` in `.env`) — or store its JSON string in `FIREBASE_SERVICE_ACCOUNT_JSON`. The `secrets/` folder and service-account filenames are gitignored. Never put service-account credentials in client code or commit them.
+9. Set `FIREBASE_ADMIN_EMAILS` (comma-separated admin emails) and/or `ADMIN_SIGNUP_CODE` (an admin invite code used on `admin-register.html`) in `.env`.
+10. Run `npm install` and `npm run check:setup` to verify `.env`, keys, and files, then start the server with `npm start`.
 
 Example server environment settings:
 
@@ -33,16 +35,15 @@ Use a secure secret store for the service-account JSON in real deployments; the 
 
 ## First administrator
 
-1. Add the administrator's email to `FIREBASE_ADMIN_EMAILS` on the server.
-2. From the sign-in page, register a staff account using that email. The selected requested role does not grant privileges.
-3. Verify the email, then sign in. The trusted server recognizes the allowlisted address and assigns the administrator role.
-4. Use **Staff Management** to review pending staff registrations. Applicants must verify their email; the administrator chooses the final role when approving.
+1. **Bootstrap or Admin Code (recommended locally):** Open `http://127.0.0.1:3000/admin-register.html`. When no active administrator exists yet, the first verified account can bootstrap directly—or enter `ADMIN_SIGNUP_CODE` from `.env` (or an admin invite link generated from **User Management**).
+2. **Allowlist alternative:** Add the administrator's email to `FIREBASE_ADMIN_EMAILS` (or `ADMIN_EMAIL`) in `.env`, register from the sign-in page, verify the email, and sign in. The server recognizes the allowlisted address and assigns the `admin` role.
+3. Use **Staff Management** (`staff.html`) to review pending staff registrations. Applicants must verify their email; the administrator selects the final role when approving.
 
-Staff registrations cannot grant administrator access. The server service account and administrator allowlist must remain private.
+Staff registrations cannot self-assign administrator access. The server service account and administrator allowlist must remain private.
 
-## Deploying Firestore rules
+## Deploying Firestore & Storage rules
 
-Use the exact rules in [`firestore.rules`](./firestore.rules). The application’s Firebase status/settings screens load and copy this file; they no longer provide permissive test rules.
+Use the exact rules in [`firestore.rules`](./firestore.rules) and [`storage.rules`](./storage.rules). The application’s Firebase status/settings screens load and copy [`firestore.rules`](./firestore.rules); they no longer provide permissive test rules.
 
 The rules require verified server-issued staff claims and apply role-specific access to clinical collections. Patient Portal data is returned only by trusted server routes after the authenticated UID has been linked to a patient record using a single-use invitation. Do not grant patients direct Firestore access or weaken the rules to make a connection test pass.
 

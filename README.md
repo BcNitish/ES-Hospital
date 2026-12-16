@@ -82,33 +82,67 @@ Building **ES Hospital** connected UI component design, multi-role authenticatio
 - Upgrade [index-analyzer.html](index-analyzer.html) to inspect deployed Cloud Firestore composite index status via GCP management APIs.
 - Add automated browser end-to-end tests (such as Playwright) covering full multi-role UI flows on top of the Jest and Firestore Emulator suites.
 
-## 🚦 Running the Project
+## 🚦 Running the Project (Step-by-Step Setup)
 
-To run the project locally:
+Anyone cloning this repository only needs their own **Firebase project**, **`.env`**, and **service-account JSON** to run it locally:
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/BcNitish/ES-Hospital.git
-   cd ES-Hospital
-   ```
-2. Copy `.env.example` to `.env` and fill in your Firebase Web SDK keys (including `FIREBASE_STORAGE_BUCKET`), Admin SDK service-account path, and optional `ADMIN_SIGNUP_CODE` (see [FIREBASE_SETUP.md](FIREBASE_SETUP.md)).
-3. In Firebase Console, enable **Email/Password Authentication**, **Cloud Firestore**, and **Firebase Storage**, then deploy [firestore.rules](firestore.rules) and [storage.rules](storage.rules).
-4. Install dependencies and start the **Node.js** server:
-   ```bash
-   npm install
-   npm start
-   ```
-5. Open `http://127.0.0.1:3000` (or `http://localhost:3000`) in your browser. *(Do not open `.html` files directly via `file://`.)*
+### Prerequisites
+
+- **Node.js `20+`** (`node -v`) and **npm**
+- A free [Firebase](https://console.firebase.google.com) project
+
+### 1. Clone & Install
+
+```bash
+git clone https://github.com/BcNitish/ES-Hospital.git
+cd ES-Hospital
+npm install
+```
+
+### 2. Enable Firebase Services & Publish Rules
+
+In your Firebase Console project:
+
+1. **Authentication:** Go to **Build → Authentication → Get started → Sign-in method**, enable **Email/Password**, and save.
+2. **Cloud Firestore:** Go to **Build → Firestore Database → Create database** (Production mode). Under the **Rules** tab, paste [firestore.rules](firestore.rules) and click **Publish**.
+3. **Firebase Storage:** Go to **Build → Storage → Get started**. Under the **Rules** tab, paste [storage.rules](storage.rules) and click **Publish**.
+
+### 3. Add Only Your Local Credentials (`.env` + `secrets/`)
+
+1. Copy the template file:
+   - **Windows (Command Prompt / PowerShell):** `copy .env.example .env`
+   - **macOS / Linux:** `cp .env.example .env`
+2. In Firebase Console → **Project Settings → General → Your apps → Web app (`</>`)**, copy the Web SDK values into `.env` (`FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID`).
+3. In Firebase Console → **Project Settings → Service accounts**, click **Generate new private key** and save the JSON file to `secrets/firebase-admin.json` (or paste its JSON into `FIREBASE_SERVICE_ACCOUNT_JSON` in `.env`).
+4. Set `FIREBASE_ADMIN_EMAILS` (your admin email) and/or `ADMIN_SIGNUP_CODE` (for registering admins via `admin-register.html`). See [FIREBASE_SETUP.md](FIREBASE_SETUP.md) for full details.
+
+### 4. Verify Setup & Start the Server
+
+```bash
+npm run check:setup
+npm start
+```
+
+Open `http://127.0.0.1:3000` (or `http://localhost:3000`) in your browser. *(Do not open `.html` files directly via `file://`.)*
+
+### 5. First-Time Login & Sample Data
+
+1. Create your first **Administrator** at `http://127.0.0.1:3000/admin-register.html` (bootstraps the first admin automatically when none exists, or uses `ADMIN_SIGNUP_CODE` / invite link).
+2. Sign in on `http://127.0.0.1:3000`, click the **Firebase status icon** in the top bar (or open **System Settings**), click **Test Ping**, and optionally click **Seed Sample Hospital Data** to populate sample patients, departments, appointments, and clinical records.
 
 ## 🧪 Tests & Code Quality
 
-- **Syntax & Jest server/role suite:**
+- **Verify local environment & credentials (no secrets printed):**
+  ```bash
+  npm run check:setup
+  ```
+- **Syntax check & Jest server/role suite (no Firebase emulator required):**
   ```bash
   npm test
   ```
-- **Firestore Security Rules emulator suite** *(requires Java and Firebase CLI — loads [firebase.json](firebase.json) + [firestore.rules](firestore.rules) and tests allowed/denied access across all roles and collections)*:
+- **Firestore Security Rules emulator suite** *(requires **Java 21+** and **Node 22+** for `firebase-tools@13` — loads [firebase.json](firebase.json) + [firestore.rules](firestore.rules) and verifies allowed/denied access across all roles and collections)*:
   ```bash
-  npm run test:rules
+  npx --yes firebase-tools@13 emulators:exec --only firestore --project es-hospital-rules-test "npm run test:rules"
   ```
 - **Lint & formatting:**
   ```bash

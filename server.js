@@ -8,7 +8,8 @@ https.globalAgent.options = Object.assign(https.globalAgent.options || {}, { fam
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { createHash, randomBytes } = require('crypto');
+const { createHash, randomBytes, randomInt, timingSafeEqual } = require('crypto');
+const helmet = require('helmet');
 
 try {
   require('dotenv').config({ path: path.join(__dirname, '.env') });
@@ -23,8 +24,26 @@ function envValue(name) {
 }
 
 const PORT = Number(envValue('PORT')) || 3000;
-const HOST = envValue('HOST') || '0.0.0.0';
+const HOST = envValue('HOST') || '127.0.0.1';
 const APPROVABLE_ROLES = new Set(['admin', 'doctor', 'receptionist', 'labtech']);
+const ROOT_REALPATH = fs.realpathSync(__dirname);
+const ALLOWED_HTML_ROOT_PAGES = new Set(
+  fs.readdirSync(__dirname)
+    .filter((file) => file.toLowerCase().endsWith('.html'))
+    .map((file) => file.toLowerCase())
+);
+const ALLOWED_ROOT_IMAGE_EXTS = new Set(['.ico', '.png', '.jpg', '.jpeg', '.svg']);
+const BLOCKED_FILENAMES = new Set([
+  'server.js',
+  'package.json',
+  'package-lock.json',
+  '.env',
+  '.env.example',
+  '.gitignore',
+  '.eslintrc.json',
+  '.prettierrc'
+]);
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -32,13 +51,48 @@ const MIME_TYPES = {
   '.json': 'application/json',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.rules': 'text/plain; charset=utf-8'
 };
 
+const applyHelmet = helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", 'https://www.gstatic.com', 'https://cdnjs.cloudflare.com'],
+      scriptSrcAttr: ["'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+      fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+      connectSrc: [
+        "'self'",
+        'https://*.googleapis.com',
+        'https://www.gstatic.com',
+        'https://cdnjs.cloudflare.com',
+        'https://*.firebaseio.com',
+        'wss://*.firebaseio.com',
+        'https://*.firebaseapp.com',
+        'https://firebasestorage.googleapis.com',
+        'https://*.firebasestorage.app'
+      ],
+      frameAncestors: ["'none'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      upgradeInsecureRequests: null
+    }
+  },
+  crossOriginEmbedderPolicy: false,
+  frameguard: { action: 'deny' },
+  referrerPolicy: { policy: 'no-referrer' },
+  hsts: process.env.NODE_ENV === 'production' ? undefined : false
+});
+
 let adminApp;
-const signupAttempts = new Map();
+const rateLimitBuckets = new Map();
+const adminCodeFailures = new Map();
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -58,6 +112,87 @@ function sendJson(res, status, value) {
   res.end(JSON.stringify(value));
 }
 
+function getClientIp(req) {
+  return (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function isLocalIp(ip) {
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+}
+
+function pruneExpired(map, now) {
+  if (map.size < 500) return;
+  for (const [key, entry] of map.entries()) {
+    if (!entry || entry.expiresAt <= now) {
+      map.delete(key);
+    }
+  }
+}
+
+function enforceRateLimit(req, bucketName, { windowMs = 15 * 60 * 1000, maxLocal = 60, maxRemote = 20, message = 'Too many requests. Please try again later.' } = {}) {
+  const now = Date.now();
+  pruneExpired(rateLimitBuckets, now);
+  const ip = getClientIp(req);
+  const key = `${bucketName}:${ip}`;
+  const limit = isLocalIp(ip) ? maxLocal : maxRemote;
+  const entry = rateLimitBuckets.get(key);
+  if (!entry || entry.expiresAt <= now) {
+    rateLimitBuckets.set(key, { count: 1, expiresAt: now + windowMs });
+    return;
+  }
+  if (entry.count >= limit) {
+    throw new HttpError(429, message);
+  }
+  entry.count += 1;
+}
+
+function checkAdminCodeLockout(req, email) {
+  const now = Date.now();
+  pruneExpired(adminCodeFailures, now);
+  const key = `${getClientIp(req)}:${String(email || '').toLowerCase()}`;
+  const entry = adminCodeFailures.get(key);
+  if (entry && entry.expiresAt > now && entry.locked) {
+    throw new HttpError(429, 'Too many invalid admin verification attempts. Please try again in 15 minutes.');
+  }
+}
+
+function recordAdminCodeFailure(req, email) {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const key = `${getClientIp(req)}:${String(email || '').toLowerCase()}`;
+  const entry = adminCodeFailures.get(key);
+  if (!entry || entry.expiresAt <= now) {
+    adminCodeFailures.set(key, { count: 1, locked: false, expiresAt: now + windowMs });
+    return;
+  }
+  entry.count += 1;
+  if (entry.count >= 5) {
+    entry.locked = true;
+    entry.expiresAt = now + windowMs;
+  }
+}
+
+function clearAdminCodeFailure(req, email) {
+  const key = `${getClientIp(req)}:${String(email || '').toLowerCase()}`;
+  adminCodeFailures.delete(key);
+}
+
+function timingSafeEqualStrings(a, b) {
+  const digestA = createHash('sha256').update(String(a || ''), 'utf8').digest();
+  const digestB = createHash('sha256').update(String(b || ''), 'utf8').digest();
+  return timingSafeEqual(digestA, digestB);
+}
+
+function sanitizeJsonObject(obj) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return obj;
+  for (const key of ['__proto__', 'constructor', 'prototype']) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+      delete obj[key];
+    }
+  }
+  return obj;
+}
+
 function getFirebaseAdmin() {
   if (adminApp) return adminApp;
   const projectId = envValue('FIREBASE_PROJECT_ID');
@@ -70,10 +205,10 @@ function getFirebaseAdmin() {
     try {
       serviceAccount = JSON.parse(serviceAccountJson);
     } catch {
-      throw new HttpError(503, 'FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON.');
+      throw new HttpError(503, 'Server Firebase credentials configuration is invalid.');
     }
     if (serviceAccount.project_id !== projectId) {
-      throw new HttpError(503, 'The Firebase service account project does not match FIREBASE_PROJECT_ID.');
+      throw new HttpError(503, 'Server Firebase project configuration mismatch.');
     }
     adminApp = firebaseAdmin.initializeApp({
       credential: firebaseAdmin.credential.cert(serviceAccount),
@@ -87,23 +222,29 @@ function getFirebaseAdmin() {
     let serviceAccount;
     try {
       serviceAccount = JSON.parse(fs.readFileSync(credentialsPath, 'utf8'));
-    } catch (error) {
-      if (error instanceof SyntaxError) {
-        throw new HttpError(503, 'The file specified by GOOGLE_APPLICATION_CREDENTIALS is not valid JSON.');
-      }
-      throw new HttpError(503, 'GOOGLE_APPLICATION_CREDENTIALS does not point to a readable service-account JSON file.');
+    } catch {
+      throw new HttpError(503, 'Server Firebase credential file could not be loaded.');
     }
     if (serviceAccount.project_id !== projectId) {
-      throw new HttpError(503, 'The Firebase service account project does not match FIREBASE_PROJECT_ID.');
+      throw new HttpError(503, 'Server Firebase project configuration mismatch.');
     }
     adminApp = firebaseAdmin.initializeApp({
       credential: firebaseAdmin.credential.cert(serviceAccount),
       projectId
     });
   } else {
-    throw new HttpError(503, 'Set FIREBASE_SERVICE_ACCOUNT_JSON or GOOGLE_APPLICATION_CREDENTIALS on the server.');
+    throw new HttpError(503, 'Trusted Firebase server credentials are not configured.');
   }
   return adminApp;
+}
+
+function setFirebaseAdminForTesting(mockApp) {
+  adminApp = mockApp;
+}
+
+function resetSecurityStateForTesting() {
+  rateLimitBuckets.clear();
+  adminCodeFailures.clear();
 }
 
 function getAdminEmails() {
@@ -135,6 +276,10 @@ async function hasActiveAdmin(app) {
 
 async function requireAdminAuthority(app, user, decoded) {
   if (user.email && user.emailVerified && getAdminEmails().has(user.email.toLowerCase())) {
+    const staffSnap = await app.firestore().collection('staff').doc(user.uid).get();
+    if (staffSnap.exists && staffSnap.data()?.status === 'inactive') {
+      throw new HttpError(403, 'Your administrator account has been deactivated.');
+    }
     return { configured: true };
   }
   const staff = await requireActiveStaff(app, user, decoded, ['admin']);
@@ -159,20 +304,6 @@ function assertStrongPassword(password) {
   }
 }
 
-function enforceSignupRateLimit(req) {
-  const now = Date.now();
-  const clientIp = req.socket.remoteAddress || 'unknown';
-  const isLocal = clientIp === '127.0.0.1' || clientIp === '::1' || clientIp === '::ffff:127.0.0.1';
-  const maxAttempts = isLocal ? 100 : 25;
-  const record = signupAttempts.get(clientIp);
-  if (!record || record.expiresAt <= now) {
-    signupAttempts.set(clientIp, { count: 1, expiresAt: now + 15 * 60 * 1000 });
-    return;
-  }
-  if (record.count >= maxAttempts) throw new HttpError(429, 'Too many registration requests. Try again later.');
-  record.count += 1;
-}
-
 function readJson(req) {
   return new Promise((resolve, reject) => {
     let body = '';
@@ -185,7 +316,12 @@ function readJson(req) {
     });
     req.on('end', () => {
       try {
-        resolve(body ? JSON.parse(body) : {});
+        const parsed = body ? JSON.parse(body) : {};
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          reject(new HttpError(400, 'Request body must be a JSON object.'));
+          return;
+        }
+        resolve(sanitizeJsonObject(parsed));
       } catch {
         reject(new HttpError(400, 'Request body must be valid JSON.'));
       }
@@ -203,9 +339,12 @@ async function verifyRequestUser(req) {
   const app = getFirebaseAdmin();
   let decoded;
   try {
-    decoded = await app.auth().verifyIdToken(authorization.slice(7), false);
+    decoded = await app.auth().verifyIdToken(authorization.slice(7), true);
   } catch (err) {
-    console.error('[server] verifyIdToken failed:', err.message);
+    if (err && err.code === 'auth/id-token-revoked') {
+      throw new HttpError(401, 'Your session has been revoked. Sign in again.');
+    }
+    console.error('[server] verifyIdToken failed:', err.code || err.message);
     throw new HttpError(401, 'Your sign-in has expired. Sign in again.');
   }
   let user;
@@ -213,7 +352,7 @@ async function verifyRequestUser(req) {
     user = await app.auth().getUser(decoded.uid);
   } catch (err) {
     if (err && err.code === 'auth/user-not-found') {
-      throw new HttpError(401, 'This sign-in belongs to a different Firebase project. Clear the browser site data, reload, and try again.');
+      throw new HttpError(401, 'This sign-in belongs to a different Firebase project or user. Clear browser site data and sign in again.');
     }
     throw err;
   }
@@ -257,6 +396,17 @@ async function requireActiveStaff(app, user, decoded, allowedRoles) {
     throw new HttpError(403, 'Your staff account is not authorized for this action.');
   }
   return staff;
+}
+
+async function findPatientConflictForUidOrEmail(app, uid, email) {
+  const patients = app.firestore().collection('patients');
+  const byUid = await patients.where('portalUid', '==', uid).limit(1).get();
+  if (!byUid.empty) return true;
+  if (email) {
+    const byEmail = await patients.where('email', '==', email.toLowerCase()).where('portalUid', '!=', null).limit(1).get().catch(() => null);
+    if (byEmail && !byEmail.empty) return true;
+  }
+  return false;
 }
 
 async function findPatientRecordByMrn(app, mrn) {
@@ -311,7 +461,6 @@ async function findLinkedPatientRecord(app, user) {
   }
   if (matches.size > 1) return null;
 
-  // Activate a pre-existing unlinked patient record if its contact email matches this verified account.
   const emailMatches = await patients
     .where('email', '==', user.email.trim().toLowerCase())
     .limit(2)
@@ -332,7 +481,7 @@ async function findLinkedPatientRecord(app, user) {
 async function generateUniquePatientMrn(app) {
   const patients = app.firestore().collection('patients');
   for (let i = 0; i < 8; i++) {
-    const candidate = `MRN-${Math.floor(10000 + Math.random() * 90000)}`;
+    const candidate = `MRN-${randomInt(10000, 100000)}`;
     const snap = await patients.doc(candidate).get();
     if (!snap.exists) return candidate;
   }
@@ -351,6 +500,7 @@ async function queryPatientRecords(app, collectionName, mrn, fields) {
 }
 
 async function createPatientInvitation(req, res) {
+  enforceRateLimit(req, 'patient-invite', { windowMs: 15 * 60 * 1000, maxLocal: 60, maxRemote: 20 });
   const { app, decoded, user } = await verifyRequestUser(req);
   await requireActiveStaff(app, user, decoded, ['admin', 'doctor', 'receptionist']);
   const body = await readJson(req);
@@ -382,6 +532,7 @@ async function createPatientInvitation(req, res) {
 }
 
 async function provisionPatientPortal(req, res) {
+  enforceRateLimit(req, 'patient-provision', { windowMs: 15 * 60 * 1000, maxLocal: 40, maxRemote: 15 });
   const { app, decoded, user } = await verifyRequestUser(req);
   await requireActiveStaff(app, user, decoded, ['admin', 'doctor', 'receptionist']);
   const body = await readJson(req);
@@ -392,12 +543,21 @@ async function provisionPatientPortal(req, res) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new HttpError(400, 'Enter a valid patient email address.');
   assertStrongPassword(password);
 
+  if (getAdminEmails().has(email)) {
+    throw new HttpError(409, 'This email belongs to a hospital administrator account.');
+  }
+
   const patient = await findPatientRecordByMrn(app, mrn);
   if (!patient || patient.data.mrn !== mrn) throw new HttpError(404, 'Patient record was not found.');
+
   const firebaseAdminApp = getFirebaseAdmin();
   let portalUser;
   try {
     portalUser = await firebaseAdminApp.auth().getUserByEmail(email);
+    const staffConflict = await findStaffRecord(app, portalUser);
+    if (staffConflict || portalUser.customClaims?.staff === true) {
+      throw new HttpError(409, 'This email is already associated with a hospital staff account and cannot be provisioned for Patient Portal.');
+    }
     portalUser = await firebaseAdminApp.auth().updateUser(portalUser.uid, {
       password,
       emailVerified: true,
@@ -405,6 +565,7 @@ async function provisionPatientPortal(req, res) {
       displayName: patient.data.name || mrn
     });
   } catch (error) {
+    if (error instanceof HttpError) throw error;
     if (error.code !== 'auth/user-not-found') throw error;
     portalUser = await firebaseAdminApp.auth().createUser({
       email,
@@ -436,19 +597,28 @@ async function revokePatientPortal(req, res) {
   const patient = await findPatientRecordByMrn(app, mrn);
   if (!patient || patient.data.mrn !== mrn) throw new HttpError(404, 'Patient record was not found.');
 
+  const portalUid = typeof patient.data.portalUid === 'string' ? patient.data.portalUid : '';
   await patient.ref.set({
     portalUid: null,
     portalAccess: 'disabled',
     portalInvitationHash: null,
     portalInvitationExpiresAt: null
   }, { merge: true });
+  if (portalUid) {
+    await app.auth().revokeRefreshTokens(portalUid).catch(() => {});
+  }
   sendJson(res, 200, { status: 'revoked' });
 }
 
 async function claimPatientInvitation(req, res) {
+  enforceRateLimit(req, 'patient-claim', { windowMs: 15 * 60 * 1000, maxLocal: 30, maxRemote: 10 });
   const { app, user } = await verifyRequestUser(req);
   if (!user.email || !user.emailVerified) {
     throw new HttpError(403, 'Verify the invited email address before activating portal access.');
+  }
+  const staffConflict = await findStaffRecord(app, user);
+  if (staffConflict || user.customClaims?.staff === true) {
+    throw new HttpError(409, 'Hospital staff accounts cannot claim a patient invitation.');
   }
   const body = await readJson(req);
   const token = typeof body.token === 'string' ? body.token : '';
@@ -506,13 +676,13 @@ async function claimPatientInvitation(req, res) {
 }
 
 async function patientSelfSignup(req, res) {
-  enforceSignupRateLimit(req);
+  enforceRateLimit(req, 'patient-signup', { windowMs: 15 * 60 * 1000, maxLocal: 60, maxRemote: 15 });
   const { app, user } = await verifyRequestUser(req);
   if (!user.email) throw new HttpError(400, 'A valid email address is required.');
 
   const email = user.email.trim().toLowerCase();
   const staffConflict = await findStaffRecord(app, user);
-  if (staffConflict) {
+  if (staffConflict || user.customClaims?.staff === true || getAdminEmails().has(email)) {
     throw new HttpError(409, 'This email is already registered as a hospital staff account. Use Staff Sign In instead.');
   }
 
@@ -629,6 +799,9 @@ async function patientSelfSignup(req, res) {
 async function getPatientPortalRecords(req, res) {
   const { app, user } = await verifyRequestUser(req);
   if (!user.email || !user.emailVerified) throw new HttpError(403, 'Verify your email address to access the Patient Portal.');
+  if (user.customClaims?.staff === true) {
+    throw new HttpError(403, 'Staff accounts must use the clinical portal.');
+  }
 
   const patientDocument = await findLinkedPatientRecord(app, user);
   if (!patientDocument) {
@@ -654,7 +827,8 @@ async function getPatientPortalRecords(req, res) {
 }
 
 async function createStaffSession(req, res) {
-  const { app, decoded, user } = await verifyRequestUser(req);
+  enforceRateLimit(req, 'login', { windowMs: 15 * 60 * 1000, maxLocal: 60, maxRemote: 20, message: 'Too many sign-in attempts. Try again later.' });
+  const { app, user } = await verifyRequestUser(req);
   if (!user.email) {
     throw new HttpError(400, 'A valid email address is required.');
   }
@@ -662,10 +836,14 @@ async function createStaffSession(req, res) {
   const firestore = app.firestore();
   const adminEmails = getAdminEmails();
   let record = await findStaffRecord(app, user);
+  const isAllowlistedAdmin = adminEmails.has(user.email.toLowerCase());
 
-  // If account is administrator or already active, auto-verify email in Auth
+  if (record && record.data.status === 'inactive') {
+    throw new HttpError(403, 'This staff account has been deactivated. Contact the hospital administrator.');
+  }
+
   if (!user.emailVerified) {
-    if (adminEmails.has(user.email.toLowerCase()) || (record && record.data.status === 'active')) {
+    if (isAllowlistedAdmin || (record && record.data.status === 'active')) {
       await app.auth().updateUser(user.uid, { emailVerified: true }).catch(() => {});
     } else if (record && record.data.status === 'pending' && !(await hasActiveAdmin(app))) {
       throw new HttpError(403, 'Your registration is pending and no Hospital Administrator exists yet. Create the first Administrator account on Staff Sign Up to approve staff.');
@@ -675,7 +853,7 @@ async function createStaffSession(req, res) {
   }
   let profile;
 
-  if (adminEmails.has(user.email.toLowerCase())) {
+  if (isAllowlistedAdmin) {
     const existingStaffId = record?.data.staffId || record?.data.id || '';
     const staffId = existingStaffId && !/^PENDING-/i.test(existingStaffId)
       ? existingStaffId
@@ -757,6 +935,12 @@ async function saveStaffAccount(req, res) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     throw new HttpError(400, 'Enter a valid email address.');
   }
+  if (requestedId && !/^[A-Za-z0-9_-]{2,64}$/.test(requestedId)) {
+    throw new HttpError(400, 'Staff ID contains invalid characters.');
+  }
+  if (requestedUid && !/^[A-Za-z0-9_-]{1,128}$/.test(requestedUid)) {
+    throw new HttpError(400, 'Invalid user identifier.');
+  }
   if (password) {
     assertStrongPassword(password);
   }
@@ -776,12 +960,11 @@ async function saveStaffAccount(req, res) {
     });
   }
 
-  if (role === 'admin' && !getAdminEmails().has(email)) {
-    const callerIsConfigured = user.email && getAdminEmails().has(user.email.toLowerCase());
-    const existingSnap = targetUser ? await staffCol.doc(targetUser.uid).get() : null;
-    const alreadyAdmin = existingSnap && existingSnap.exists && existingSnap.data().role === 'admin';
-    if (!alreadyAdmin && !callerIsConfigured) {
-      // Allow any verified active admin to assign/manage admin accounts cleanly
+  if (targetUser && targetUser.uid === user.uid) {
+    const selfSnap = await staffCol.doc(user.uid).get();
+    const selfData = selfSnap.exists ? selfSnap.data() : {};
+    if (role !== (selfData.role || 'admin') || status !== 'active') {
+      throw new HttpError(400, 'Administrators cannot change their own role or deactivate themselves.');
     }
   }
 
@@ -813,7 +996,7 @@ async function saveStaffAccount(req, res) {
   const currentDoc = await staffCol.doc(uid).get();
   const existingData = currentDoc.exists ? currentDoc.data() : {};
   const prefixes = { admin: 'ADM', doctor: 'DR', receptionist: 'RC', labtech: 'LT' };
-  const staffId = requestedId || existingData.staffId || existingData.id || `${prefixes[role]}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const staffId = requestedId || existingData.staffId || existingData.id || `${prefixes[role]}-${randomInt(1000, 10000)}`;
   const prevVersion = Number.isSafeInteger(existingData.sessionVersion) && existingData.sessionVersion >= 0
     ? existingData.sessionVersion
     : 0;
@@ -841,7 +1024,7 @@ async function saveStaffAccount(req, res) {
   dupesByEmail.forEach(d => {
     if (d.id !== uid) cleanupRefs.push(d.ref);
   });
-  if (typeof body.documentId === 'string' && body.documentId && body.documentId !== uid && !body.documentId.includes('/')) {
+  if (typeof body.documentId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(body.documentId) && body.documentId !== uid) {
     const legacyRef = staffCol.doc(body.documentId);
     if (!cleanupRefs.some(r => r.id === legacyRef.id)) cleanupRefs.push(legacyRef);
   }
@@ -876,7 +1059,7 @@ async function endStaffSession(req, res) {
 }
 
 async function createPendingStaff(req, res) {
-  enforceSignupRateLimit(req);
+  enforceRateLimit(req, 'staff-signup', { windowMs: 15 * 60 * 1000, maxLocal: 60, maxRemote: 15 });
   const { app, user } = await verifyRequestUser(req);
   const body = await readJson(req);
   const name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -885,12 +1068,16 @@ async function createPendingStaff(req, res) {
   if (!APPROVABLE_ROLES.has(requestedRole)) throw new HttpError(400, 'Select a valid requested staff role.');
   if (!user.email) throw new HttpError(400, 'A valid email address is required.');
 
+  const email = user.email.toLowerCase();
+  if (await findPatientConflictForUidOrEmail(app, user.uid, email)) {
+    throw new HttpError(409, 'This email is linked to a Patient Portal account. Use a staff email address.');
+  }
+
   const existing = await findStaffRecord(app, user);
   if (existing) {
     throw new HttpError(409, 'A staff registration already exists for this account. Sign in, or wait for administrator approval.');
   }
 
-  const email = user.email.toLowerCase();
   const isConfiguredAdmin = getAdminEmails().has(email);
   const activateAdminAccount = async (bootstrapped) => {
     if (!user.emailVerified) {
@@ -980,25 +1167,37 @@ async function createPendingStaff(req, res) {
 }
 
 async function registerAdmin(req, res) {
-  enforceSignupRateLimit(req);
+  enforceRateLimit(req, 'admin-register', { windowMs: 15 * 60 * 1000, maxLocal: 30, maxRemote: 10 });
   const { app, user } = await verifyRequestUser(req);
   const body = await readJson(req);
   const name = typeof body.name === 'string' ? body.name.trim() : '';
   const inviteToken = typeof body.inviteToken === 'string' ? body.inviteToken.trim() : '';
   if (name.length < 2 || name.length > 100) throw new HttpError(400, 'Enter a valid full name.');
+  if (inviteToken.length > 256) throw new HttpError(400, 'Invalid admin setup or invitation code.');
   if (!user.email) throw new HttpError(400, 'A valid email address is required.');
+
+  const email = user.email.toLowerCase();
+  checkAdminCodeLockout(req, email);
+
+  if (await findPatientConflictForUidOrEmail(app, user.uid, email)) {
+    throw new HttpError(409, 'This email is linked to a Patient Portal account. Use an administrator email address.');
+  }
 
   const existing = await findStaffRecord(app, user);
   if (existing) {
     throw new HttpError(409, 'A staff or admin registration already exists for this account. Sign in, or wait for approval.');
   }
 
-  const email = user.email.toLowerCase();
   const isConfiguredAdmin = getAdminEmails().has(email);
   const configuredCode = envValue('ADMIN_SIGNUP_CODE');
-  const matchesConfiguredCode = Boolean(configuredCode && inviteToken && inviteToken === configuredCode);
+  const matchesConfiguredCode = Boolean(
+    configuredCode
+    && inviteToken
+    && timingSafeEqualStrings(inviteToken, configuredCode)
+  );
 
   const finalizeActiveAdmin = async (mode) => {
+    clearAdminCodeFailure(req, email);
     if (!user.emailVerified) {
       await app.auth().updateUser(user.uid, { emailVerified: true }).catch(() => {});
     }
@@ -1040,24 +1239,28 @@ async function registerAdmin(req, res) {
     const tokenHash = createHash('sha256').update(inviteToken).digest('hex');
     const firestore = app.firestore();
     const tokenRef = firestore.collection('_admin_invitations').doc(tokenHash);
-    await firestore.runTransaction(async (tx) => {
-      const snap = await tx.get(tokenRef);
-      if (!snap.exists) throw new HttpError(403, 'Invalid or expired admin invitation token.');
-      const data = snap.data() || {};
-      if (data.usedAt || !Number.isSafeInteger(data.expiresAt) || data.expiresAt <= Date.now()) {
-        throw new HttpError(403, 'This admin invitation token has expired or has already been used.');
-      }
-      tx.update(tokenRef, {
-        usedAt: Date.now(),
-        usedByUid: user.uid,
-        usedByEmail: email
+    try {
+      await firestore.runTransaction(async (tx) => {
+        const snap = await tx.get(tokenRef);
+        if (!snap.exists) throw new HttpError(403, 'Invalid or expired admin invitation token.');
+        const data = snap.data() || {};
+        if (data.usedAt || !Number.isSafeInteger(data.expiresAt) || data.expiresAt <= Date.now()) {
+          throw new HttpError(403, 'This admin invitation token has expired or has already been used.');
+        }
+        tx.update(tokenRef, {
+          usedAt: Date.now(),
+          usedByUid: user.uid,
+          usedByEmail: email
+        });
       });
-    });
+    } catch (err) {
+      recordAdminCodeFailure(req, email);
+      throw err;
+    }
     await finalizeActiveAdmin('invite-token');
     return;
   }
 
-  // Automatic first-admin bootstrap when zero active admins exist
   if (!(await hasActiveAdmin(app))) {
     const firestore = app.firestore();
     const bootstrapRef = firestore.collection('_system').doc('admin_bootstrap');
@@ -1110,7 +1313,6 @@ async function registerAdmin(req, res) {
     return;
   }
 
-  // Existing admin already exists & no invite code provided -> create pending admin approval request
   const staffId = `PENDING-${user.uid}`;
   await app.firestore().collection('staff').doc(user.uid).set({
     uid: user.uid,
@@ -1129,6 +1331,7 @@ async function registerAdmin(req, res) {
 }
 
 async function createAdminInvitation(req, res) {
+  enforceRateLimit(req, 'admin-invite', { windowMs: 15 * 60 * 1000, maxLocal: 30, maxRemote: 10 });
   const { app, decoded, user } = await verifyRequestUser(req);
   await requireAdminAuthority(app, user, decoded);
   const token = randomBytes(24).toString('base64url');
@@ -1202,7 +1405,7 @@ async function updatePendingStaff(req, res, approve) {
   }
 
   const prefixes = { admin: 'ADM', doctor: 'DR', receptionist: 'RC', labtech: 'LT' };
-  const staffId = `${prefixes[role]}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const staffId = `${prefixes[role]}-${randomInt(1000, 10000)}`;
   const departments = { admin: 'Hospital Administration', doctor: 'General Medicine', receptionist: 'Front Desk', labtech: 'Pathology & Lab' };
   const approvedRecord = pendingSnap.data();
   delete approvedRecord.requestedRole;
@@ -1353,6 +1556,7 @@ async function deleteStaff(req, res) {
 
 function routeApi(req, res, pathname) {
   if (pathname === '/api/firebase-config' && req.method === 'GET') {
+    enforceRateLimit(req, 'firebase-config', { windowMs: 15 * 60 * 1000, maxLocal: 300, maxRemote: 120 });
     sendJson(res, 200, {
       apiKey: envValue('FIREBASE_API_KEY'),
       authDomain: envValue('FIREBASE_AUTH_DOMAIN'),
@@ -1367,12 +1571,14 @@ function routeApi(req, res, pathname) {
 
   if (pathname === '/api/auth/bootstrap-status' && req.method === 'GET') {
     Promise.resolve().then(async () => {
+      enforceRateLimit(req, 'bootstrap-status', { windowMs: 15 * 60 * 1000, maxLocal: 120, maxRemote: 30 });
       const app = getFirebaseAdmin();
       const hasAdmin = await hasActiveAdmin(app);
       sendJson(res, 200, { hasAdmin, allowAdminBootstrap: !hasAdmin });
     }).catch(err => {
       const status = err instanceof HttpError ? err.status : 500;
-      sendJson(res, status, { error: status === 500 ? 'Could not inspect admin status.' : err.message });
+      const safeMsg = status === 503 ? 'Service temporarily unavailable.' : status >= 500 ? 'Could not inspect admin status.' : err.message;
+      sendJson(res, status, { error: safeMsg });
     });
     return true;
   }
@@ -1402,23 +1608,45 @@ function routeApi(req, res, pathname) {
   }
   action().catch(err => {
     const status = err instanceof HttpError ? err.status : 500;
-    if (status === 500) console.error('[server] API request failed:', err);
-    sendJson(res, status, { error: status === 500 ? 'The request could not be completed.' : err.message });
+    if (status >= 500) console.error('[server] API request failed:', err.message || err);
+    sendJson(res, status, { error: status >= 500 ? 'The request could not be completed.' : err.message });
   });
   return true;
 }
 
-const server = http.createServer((req, res) => {
-  let requestUrl;
-  try {
-    requestUrl = new URL(req.url, 'http://localhost');
-  } catch {
-    sendJson(res, 400, { error: 'Invalid request URL.' });
-    return;
+function isAllowedStaticPath(relativePath) {
+  if (!relativePath || relativePath.includes('\0') || relativePath.includes('..')) return false;
+  const pathParts = relativePath.split(/[\\/]+/).filter(Boolean);
+  if (pathParts.length === 0) return false;
+  if (pathParts.some(part => part.startsWith('.') || part === 'secrets' || part === 'node_modules' || part === 'tests')) {
+    return false;
   }
-  const pathname = requestUrl.pathname;
-  if (pathname.startsWith('/api/')) {
-    routeApi(req, res, pathname);
+  const baseLower = pathParts[pathParts.length - 1].toLowerCase();
+  const extLower = path.extname(baseLower);
+
+  if (BLOCKED_FILENAMES.has(baseLower)) return false;
+  if (/firebase-adminsdk|service-account|\.env|\.pem$|\.key$/i.test(relativePath)) return false;
+
+  if (pathParts.length === 1) {
+    if (ALLOWED_HTML_ROOT_PAGES.has(baseLower)) return true;
+    if (ALLOWED_ROOT_IMAGE_EXTS.has(extLower)) return true;
+    if (baseLower === 'firestore.rules') return true;
+    return false;
+  }
+
+  if (pathParts.length === 2) {
+    const dir = pathParts[0].toLowerCase();
+    if (dir === 'js' && extLower === '.js') return true;
+    if (dir === 'css' && extLower === '.css') return true;
+    if (dir === 'demo' && ALLOWED_ROOT_IMAGE_EXTS.has(extLower)) return true;
+  }
+  return false;
+}
+
+function handleStaticRequest(req, res, pathname) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('405 Method Not Allowed');
     return;
   }
 
@@ -1429,44 +1657,100 @@ const server = http.createServer((req, res) => {
     sendJson(res, 400, { error: 'Invalid request path.' });
     return;
   }
-  const relativePath = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^[/\\]+/, '');
-  const filePath = path.resolve(__dirname, relativePath);
-  const pathParts = relativePath.split(/[\\/]+/);
-  const rootPage = pathParts.length === 1 && path.extname(filePath).toLowerCase() === '.html';
-  const rootAsset = pathParts.length === 1 && ['.ico', '.png', '.jpg', '.jpeg', '.svg', '.json'].includes(path.extname(filePath).toLowerCase());
-  const publicAsset = ['js', 'css'].includes((pathParts[0] || '').toLowerCase());
-  const publicRules = pathParts.length === 1 && path.basename(filePath).toLowerCase() === 'firestore.rules';
-  const blockedSecret = /firebase-adminsdk|service-account|\.pem$|\.key$/i.test(path.basename(filePath));
-  if (
-    blockedSecret
-    || !filePath.startsWith(`${__dirname}${path.sep}`)
-    || (!rootPage && !rootAsset && !publicAsset && !publicRules)
-    || pathParts.some(part => part.startsWith('.'))
-  ) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+  if (decodedPath.includes('..') || decodedPath.includes('\0')) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('403 Forbidden');
     return;
   }
 
-  fs.readFile(filePath, (err, content) => {
+  const relativePath = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^[/\\]+/, '');
+  if (!isAllowedStaticPath(relativePath)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('403 Forbidden');
+    return;
+  }
+
+  const candidatePath = path.resolve(ROOT_REALPATH, relativePath);
+  if (!candidatePath.startsWith(`${ROOT_REALPATH}${path.sep}`)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('403 Forbidden');
+    return;
+  }
+
+  let realTarget;
+  try {
+    realTarget = fs.realpathSync(candidatePath);
+  } catch (err) {
+    const status = err && err.code === 'ENOENT' ? 404 : 403;
+    res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end(status === 404 ? '404 Not Found' : '403 Forbidden');
+    return;
+  }
+
+  if (!realTarget.startsWith(`${ROOT_REALPATH}${path.sep}`)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('403 Forbidden');
+    return;
+  }
+
+  fs.readFile(realTarget, (err, content) => {
     if (err) {
       const status = err.code === 'ENOENT' ? 404 : 500;
-      res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
+      res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end(status === 404 ? '404 Not Found' : '500 Internal Server Error');
       return;
     }
     res.writeHead(200, {
-      'Content-Type': MIME_TYPES[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+      'Content-Type': MIME_TYPES[path.extname(realTarget).toLowerCase()] || 'application/octet-stream',
       'Cache-Control': 'no-cache, no-store, must-revalidate',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Frame-Options': 'DENY',
-      'Referrer-Policy': 'no-referrer',
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
     });
-    res.end(content);
+    res.end(req.method === 'HEAD' ? undefined : content);
   });
-});
+}
 
-server.listen(PORT, HOST, () => {
-  console.log(`Server listening on ${HOST}:${PORT}`);
-});
+function handleRequest(req, res) {
+  applyHelmet(req, res, () => {
+    let requestUrl;
+    try {
+      requestUrl = new URL(req.url, 'http://localhost');
+    } catch {
+      sendJson(res, 400, { error: 'Invalid request URL.' });
+      return;
+    }
+    const pathname = requestUrl.pathname;
+    if (pathname.startsWith('/api/')) {
+      try {
+        routeApi(req, res, pathname);
+      } catch (err) {
+        const status = err instanceof HttpError ? err.status : 500;
+        sendJson(res, status, { error: status >= 500 ? 'The request could not be completed.' : err.message });
+      }
+      return;
+    }
+    handleStaticRequest(req, res, pathname);
+  });
+}
+
+const server = http.createServer(handleRequest);
+
+if (require.main === module) {
+  server.listen(PORT, HOST, () => {
+    console.log(`Server listening on ${HOST}:${PORT}`);
+  });
+}
+
+module.exports = {
+  server,
+  handleRequest,
+  HttpError,
+  isAllowedStaticPath,
+  timingSafeEqualStrings,
+  assertStrongPassword,
+  enforceRateLimit,
+  checkAdminCodeLockout,
+  recordAdminCodeFailure,
+  clearAdminCodeFailure,
+  setFirebaseAdminForTesting,
+  resetSecurityStateForTesting
+};

@@ -646,10 +646,11 @@
         await window.ESH_Firebase.ensureReady();
         const role = (typeof getCurrentUser === 'function' ? getCurrentUser()?.role : '') || '';
         const isClinical = role === 'admin' || role === 'doctor';
+        const isPatientCare = isClinical || role === 'receptionist';
         const isLabAccess = isClinical || role === 'labtech';
 
         const [ptsRes, dgsRes, rxsRes, lbsRes, histRes] = await Promise.allSettled([
-          window.ESH_Firebase.Patients.getAll(),
+          isPatientCare ? window.ESH_Firebase.Patients.getAll() : Promise.resolve([]),
           isClinical ? window.ESH_Firebase.Diagnoses.getAll() : Promise.resolve([]),
           isClinical ? window.ESH_Firebase.Prescriptions.getAll() : Promise.resolve([]),
           isLabAccess ? window.ESH_Firebase.LabRequests.getAll() : Promise.resolve([]),

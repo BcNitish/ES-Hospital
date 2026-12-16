@@ -240,7 +240,8 @@ async function signOut() {
     'esh_diagnoses_cache',
     'esh_lab_requests_cache',
     'esh_reports_cache',
-    'esh_audit_logs'
+    'esh_audit_logs',
+    'esh_notifications'
   ].forEach((key) => localStorage.removeItem(key));
 
   try {
@@ -255,6 +256,20 @@ async function signOut() {
     console.error('[Auth] Firebase sign-out failed:', err);
   }
   location.href = 'index.html';
+}
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[char]);
+}
+
+function isSafeLocalPageLink(link) {
+  return typeof link === 'string' && /^[a-z0-9][a-z0-9-]*\.html$/i.test(link.trim());
 }
 
 /* ---------------- Toasts ---------------- */
@@ -458,9 +473,9 @@ function setupTopbarLayout() {
   }
 
   if (cleanedCrumb && cleanedCrumb !== displayPage) {
-    crumbDiv.innerHTML = `<span class="topbar-page-tag">${displayPage}</span> <span class="crumb-separator">·</span> <span class="crumb-sub">${cleanedCrumb}</span>`;
+    crumbDiv.innerHTML = `<span class="topbar-page-tag">${escapeHtml(displayPage)}</span> <span class="crumb-separator">·</span> <span class="crumb-sub">${escapeHtml(cleanedCrumb)}</span>`;
   } else {
-    crumbDiv.innerHTML = `<span class="topbar-page-tag">${displayPage}</span>`;
+    crumbDiv.innerHTML = `<span class="topbar-page-tag">${escapeHtml(displayPage)}</span>`;
   }
 
   userBlock.appendChild(crumbDiv);
@@ -595,7 +610,7 @@ function renderFirebaseModal() {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--color-amber-500)"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>
             <h3>Firebase Backend Manager</h3>
           </div>
-          <button class="btn-icon" onclick="closeModal('firebaseModal')">
+          <button class="btn-icon" type="button" data-close-modal="firebaseModal" aria-label="Close Firebase Backend Manager">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -669,7 +684,7 @@ function renderFirebaseModal() {
           </details>
         </div>
         <div class="modal-foot">
-          <button class="btn btn-outline btn-sm" onclick="closeModal('firebaseModal')">Close</button>
+          <button class="btn btn-outline btn-sm" type="button" data-close-modal="firebaseModal">Close</button>
         </div>
       </div>
     </div>
@@ -685,6 +700,9 @@ function wireFirebaseModalEvents() {
     modal._hasBackdropClose = true;
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closeModal('firebaseModal');
+    });
+    modal.querySelectorAll('[data-close-modal="firebaseModal"]').forEach((closeBtn) => {
+      closeBtn.addEventListener('click', () => closeModal('firebaseModal'));
     });
   }
 
@@ -862,9 +880,10 @@ function updateFirebaseModalState(state) {
 }
 
 function initFirebaseUI() {
-  // Never show Firebase Backend Manager modal or setup UI on sign-in page
-  const onLoginPage = !!document.getElementById('loginForm');
-  if (onLoginPage) return;
+  // Never expose Firebase Backend Manager or credential/seeder UI on auth pages or to non-admin roles
+  const onLoginPage = !!document.getElementById('loginForm') || !!document.getElementById('formStaffLogin');
+  const activeRole = getCurrentUser()?.role;
+  if (onLoginPage || activeRole !== 'admin') return;
 
   const topbarRight = document.querySelector('.topbar-right');
   let badgeBtn = document.getElementById('fbStatusBadge');
@@ -1124,18 +1143,18 @@ function renderNotificationItems() {
   }
 
   listEl.innerHTML = notifs.map(item => `
-    <div class="notif-item${item.read ? '' : ' unread'}" data-id="${item.id}" data-link="${item.link || ''}">
+    <div class="notif-item${item.read ? '' : ' unread'}" data-id="${escapeHtml(item.id)}" data-link="${escapeHtml(isSafeLocalPageLink(item.link) ? item.link.trim() : '')}">
       ${getNotificationCategoryIcon(item.category)}
       <div class="notif-body">
         <div class="notif-title-row">
-          <div class="notif-title">${item.title}</div>
-          <div class="notif-time">${item.time}</div>
+          <div class="notif-title">${escapeHtml(item.title)}</div>
+          <div class="notif-time">${escapeHtml(item.time)}</div>
         </div>
-        <p class="notif-desc">${item.desc}</p>
+        <p class="notif-desc">${escapeHtml(item.desc)}</p>
       </div>
       <div class="notif-item-actions">
         <span class="notif-unread-dot" title="Unread"></span>
-        <button class="notif-dismiss-btn" title="Dismiss" data-dismiss="${item.id}">
+        <button class="notif-dismiss-btn" title="Dismiss" data-dismiss="${escapeHtml(item.id)}">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
@@ -1149,7 +1168,7 @@ function renderNotificationItems() {
       const id = el.getAttribute('data-id');
       const link = el.getAttribute('data-link');
       markNotificationAsRead(id);
-      if (link && !location.pathname.includes(link)) {
+      if (isSafeLocalPageLink(link) && !location.pathname.includes(link)) {
         location.href = link;
       }
     });

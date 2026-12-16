@@ -98,6 +98,7 @@
 
   let patientIndex = [];
   let staffIndex = [];
+  let labIndex = [];
   let isSearchingInit = false;
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -107,12 +108,18 @@
     if (isSearchingInit || !window.ESH_Firebase) return;
     isSearchingInit = true;
     try {
-      if (window.ESH_Firebase.Patients) {
-        patientIndex = await window.ESH_Firebase.Patients.getAll();
-      }
       const user = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
-      if (window.ESH_Firebase.Staff && user?.role === 'admin') {
-        staffIndex = await window.ESH_Firebase.Staff.getAll();
+      if (user?.role === 'labtech') {
+        if (window.ESH_Firebase.LabRequests) {
+          labIndex = await window.ESH_Firebase.LabRequests.getAll();
+        }
+      } else {
+        if (window.ESH_Firebase.Patients) {
+          patientIndex = await window.ESH_Firebase.Patients.getAll();
+        }
+        if (window.ESH_Firebase.Staff && user?.role === 'admin') {
+          staffIndex = await window.ESH_Firebase.Staff.getAll();
+        }
       }
     } catch (e) {
       console.warn('Search index load warning:', e);
@@ -158,10 +165,16 @@
       return hay.includes(q);
     });
 
+    // Match lab requests (LabTech view)
+    const matchedLabs = labIndex.filter(l => {
+      const hay = `${l.id || ''} ${l.patientName || ''} ${l.mrn || ''} ${l.testName || ''} ${l.urgency || ''} ${l.status || ''} ${l.department || ''}`.toLowerCase();
+      return hay.includes(q);
+    });
+
     const elapsed = (performance.now() - t0).toFixed(2);
     latencyPill.textContent = `⚡ Query Executed in ${elapsed}ms`;
 
-    const total = matchedPatients.length + matchedStaff.length;
+    const total = matchedPatients.length + matchedStaff.length + matchedLabs.length;
     countEl.textContent = `Found ${total} match${total === 1 ? '' : 'es'}`;
 
     if (total === 0) {
@@ -224,6 +237,29 @@
             </div>
           </div>
         `;
+      });
+      html += `</div>`;
+    }
+
+    if (matchedLabs.length > 0) {
+      html += `<h3 style="font-size:.9rem; text-transform:uppercase; color:var(--color-amber-500); letter-spacing:.05em; margin-bottom:.8rem;">Matching Lab Requests (${matchedLabs.length})</h3>`;
+      html += `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:1rem;">`;
+      matchedLabs.forEach(l => {
+        html += `
+          <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); padding:1.2rem;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:.5rem;">
+              <div>
+                <span style="font-family:var(--font-mono); font-weight:700; font-size:.76rem; color:var(--color-blue-600); background:rgba(94,140,184,.15); padding:.15rem .45rem; border-radius:4px;">${escapeHtml(l.id || l.mrn || '')}</span>
+                <h4 style="font-size:1rem; margin:.3rem 0 .15rem;">${escapeHtml(l.testName || 'Lab Test')}</h4>
+                <div style="font-size:.78rem; color:var(--text-muted);">${escapeHtml(l.patientName || '')} (${escapeHtml(l.mrn || '—')})</div>
+              </div>
+              <span class="badge" style="font-size:.7rem; padding:.15rem .45rem; border-radius:99px;">${escapeHtml(l.status || 'Ordered')}</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding-top:.7rem; font-size:.75rem;">
+              <span style="color:var(--text-muted);">${escapeHtml(l.urgency || 'Routine')} · ${escapeHtml(l.department || 'Lab')}</span>
+              <a href="pending-tests.html" class="btn btn-outline btn-sm" style="padding:.2rem .55rem; font-size:.72rem;">Open Queue</a>
+            </div>
+          </div>`;
       });
       html += `</div>`;
     }

@@ -138,7 +138,7 @@
       sessionValidated: false,
     },
 
-    assertStaffAccess: async function (requiredRole) {
+    assertStaffAccess: async function (requiredRoles) {
       await this.ensureReady();
       const current = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
       const user = this.auth?.currentUser;
@@ -154,8 +154,11 @@
       if (!token?.claims?.staff || !allowedRoles.includes(token.claims.role)) {
         throw new Error('Your staff account is not authorized for this action.');
       }
-      if (requiredRole && token.claims.role !== requiredRole && token.claims.role !== 'admin') {
-        throw new Error('Administrator access is required for this action.');
+      if (requiredRoles) {
+        const list = Array.isArray(requiredRoles) ? requiredRoles : [requiredRoles];
+        if (!list.includes(token.claims.role) && token.claims.role !== 'admin') {
+          throw new Error('Your staff role is not permitted for this operation.');
+        }
       }
       if (!current && typeof this._recordSession === 'function') {
         this._recordSession({
@@ -749,7 +752,7 @@
      */
     Patients: {
       getAll: async function () {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'receptionist']);
         try {
           const snap = await ESH_Firebase.db.collection('patients').get();
           const list = [];
@@ -769,10 +772,12 @@
       },
 
       register: async function (patient) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'receptionist']);
         if (!patient.name) throw new Error('Patient name is required.');
         if (!patient.mrn) {
-          patient.mrn = 'MRN-' + Math.floor(10000 + Math.random() * 90000);
+          const randArr = new Uint32Array(1);
+          crypto.getRandomValues(randArr);
+          patient.mrn = 'MRN-' + (10000 + (randArr[0] % 90000));
         }
         patient.patientId = patient.mrn;
         if (typeof patient.email === 'string') {
@@ -801,7 +806,7 @@
       },
 
       update: async function (mrn, updates) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'receptionist']);
         if (!mrn) throw new Error('Patient MRN is required.');
         const patients = await this.getAll();
         const index = patients.findIndex(patient => patient.mrn === mrn);
@@ -832,7 +837,7 @@
       },
 
       delete: async function (mrn) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'receptionist']);
         if (!mrn) throw new Error('Patient MRN is required.');
         const patients = await this.getAll();
         const patient = patients.find(item => item.mrn === mrn || item._docId === mrn);
@@ -864,7 +869,7 @@
      */
     Appointments: {
       getAll: async function () {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'receptionist']);
         try {
           const snap = await ESH_Firebase.db.collection('appointments').get();
           const list = [];
@@ -880,7 +885,7 @@
       },
 
       create: async function (apt) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'receptionist']);
         apt.id = apt.id || 'APT-' + Math.floor(100 + Math.random() * 900);
         apt.createdAt = new Date().toISOString();
 
@@ -900,7 +905,7 @@
       },
 
       updateStatus: async function (id, status) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'receptionist']);
         if (!id || !status) throw new Error('Appointment ID and status are required.');
         const all = await this.getAll().catch(() => readArrayCache('esh_appointments_cache', []));
         const target = all.find(apt => apt.id === id || apt._docId === id);
@@ -918,7 +923,7 @@
       },
 
       delete: async function (id) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'receptionist']);
         if (!id) throw new Error('Appointment ID is required.');
         const all = await this.getAll().catch(() => readArrayCache('esh_appointments_cache', []));
         const target = all.find(apt => apt.id === id || apt._docId === id);
@@ -987,7 +992,7 @@
      */
     Prescriptions: {
       getAll: async function () {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         try {
           const snap = await ESH_Firebase.db.collection('prescriptions').get();
           const list = [];
@@ -1003,7 +1008,7 @@
       },
 
       create: async function (rx) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!rx.patientName || !rx.medication) throw new Error('Patient and medication are required.');
         rx.id = rx.id || 'RX-' + Math.floor(500 + Math.random() * 500);
         rx.patientId = rx.patientId || rx.mrn;
@@ -1027,7 +1032,7 @@
       },
 
       discontinue: async function (id) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         try {
           await ESH_Firebase.db.collection('prescriptions').doc(id).update({ status: 'Discontinued' });
           ESH_Firebase._markOnline();
@@ -1047,7 +1052,7 @@
       },
 
       delete: async function (id) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!id) throw new Error('Prescription ID is required.');
         await ESH_Firebase.db.collection('prescriptions').doc(id).delete();
         ESH_Firebase._markOnline();
@@ -1063,7 +1068,7 @@
      */
     Diagnoses: {
       getAll: async function () {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         try {
           const snap = await ESH_Firebase.db.collection('diagnoses').get();
           const list = [];
@@ -1079,7 +1084,7 @@
       },
 
       create: async function (diag) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!diag.patientName || !diag.condition) throw new Error('Patient and condition are required.');
         diag.id = diag.id || 'DIA-' + Math.floor(300 + Math.random() * 700);
         diag.patientId = diag.patientId || diag.mrn;
@@ -1102,7 +1107,7 @@
       },
 
       delete: async function (id) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!id) throw new Error('Diagnosis ID is required.');
         await ESH_Firebase.db.collection('diagnoses').doc(id).delete();
         ESH_Firebase._markOnline();
@@ -1118,7 +1123,7 @@
      */
     LabRequests: {
       getAll: async function () {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'labtech']);
         try {
           const snap = await ESH_Firebase.db.collection('lab_requests').get();
           const list = [];
@@ -1134,7 +1139,7 @@
       },
 
       create: async function (req) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!req.patientName || !req.testName) throw new Error('Patient and test name are required.');
         req.id = req.id || 'LAB-' + Math.floor(700 + Math.random() * 300);
         req.patientId = req.patientId || req.mrn;
@@ -1158,7 +1163,7 @@
       },
 
       updateStatus: async function (id, status, extra) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'labtech']);
         try {
           const patch = Object.assign({ status }, extra || {});
           await ESH_Firebase.db.collection('lab_requests').doc(id).set(patch, { merge: true });
@@ -1179,7 +1184,7 @@
       },
 
       delete: async function (id) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!id) throw new Error('Lab request ID is required.');
         await ESH_Firebase.db.collection('lab_requests').doc(id).delete();
         ESH_Firebase._markOnline();
@@ -1195,7 +1200,7 @@
      */
     Reports: {
       getAll: async function () {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         try {
           const [primarySnap, legacySnap] = await Promise.all([
             ESH_Firebase.db.collection('reports').get(),
@@ -1232,7 +1237,7 @@
       },
 
       create: async function (rep) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!rep.patientName || !(rep.title || rep.type)) throw new Error('Patient and report details are required.');
         rep.id = rep.id || 'REP-' + Math.floor(200 + Math.random() * 800);
         rep.patientId = rep.patientId || rep.mrn;
@@ -1262,7 +1267,7 @@
       },
 
       delete: async function (id) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!id) throw new Error('Report ID is required.');
         await Promise.all([
           ESH_Firebase.db.collection('reports').doc(id).delete(),
@@ -1281,7 +1286,7 @@
      */
     EncounterNotes: {
       getByPatient: async function (mrn) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!mrn) return [];
         const snap = await ESH_Firebase.db.collection('encounter_notes').where('mrn', '==', mrn).get();
         const list = [];
@@ -1292,7 +1297,7 @@
       },
 
       create: async function (note) {
-        await ESH_Firebase.assertStaffAccess();
+        await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!note.mrn || !note.title || !note.content) throw new Error('Patient, title, and clinical note are required.');
         const id = note.id || `NOTE-${Date.now()}`;
         const record = Object.assign({}, note, {

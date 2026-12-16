@@ -92,35 +92,48 @@
     }
 
     let isLoadingLogs = false;
+    let hasLoadedAuditLogs = false;
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[char]);
 
     async function loadAuditLogs() {
-      if (isLoadingLogs) return;
+      if (isLoadingLogs) return false;
       isLoadingLogs = true;
       const tbody = document.getElementById('auditTableBody');
-      if (!tbody) { isLoadingLogs = false; return; }
+      if (!tbody) { isLoadingLogs = false; return false; }
+
+      if (!hasLoadedAuditLogs) {
+        tbody.innerHTML = '<tr class="empty-row"><td colspan="6">Loading audit trail from Firestore…</td></tr>';
+      }
 
       let logs = [];
       try {
-        await window.ESH_Firebase.assertStaffAccess('admin');
-        const snap = await window.ESH_Firebase.db.collection('audit_logs').orderBy('timestamp', 'desc').limit(50).get();
-        snap.forEach(doc => logs.push(doc.data()));
-        window.ESH_Firebase._markOnline?.();
-        localStorage.setItem('esh_audit_logs', JSON.stringify(logs));
+        if (window.ESH_Firebase?.AuditLogs?.getRecent) {
+          logs = await window.ESH_Firebase.AuditLogs.getRecent(50);
+        } else {
+          await window.ESH_Firebase.assertStaffAccess('admin');
+          const snap = await window.ESH_Firebase.withTimeout(
+            window.ESH_Firebase.db.collection('audit_logs').orderBy('timestamp', 'desc').limit(50).get(),
+            12000,
+            'Audit trail query timed out. Confirm your connection and deployed Firestore rules.'
+          );
+          snap.forEach(doc => logs.push(doc.data()));
+          window.ESH_Firebase._markOnline?.();
+          localStorage.setItem('esh_audit_logs', JSON.stringify(logs));
+        }
+        hasLoadedAuditLogs = true;
       } catch (err) {
         console.error('Firestore audit fetch error:', err);
         tbody.innerHTML = `<tr class="empty-row"><td colspan="6">Failed to load audit logs from Firestore: ${escapeHtml(err.message)}</td></tr>`;
-        isLoadingLogs = false;
-        return;
+        return false;
       } finally {
         isLoadingLogs = false;
       }
 
       if (!logs.length) {
         tbody.innerHTML = `<tr class="empty-row"><td colspan="6">No audit log entries recorded yet. User logins and data modifications will appear here in real time.</td></tr>`;
-        return;
+        return true;
       }
 
       tbody.innerHTML = logs.map(l => {
@@ -136,16 +149,25 @@
         </tr>
       `;
       }).join('');
+      return true;
     }
 
     document.getElementById('btnRefreshLogs')?.addEventListener('click', async () => {
       showToast('Refreshing audit trail…', 'info');
-      await loadAuditLogs();
-      showToast('Audit trail up to date.', 'success');
+      const ok = await loadAuditLogs();
+      if (ok) {
+        showToast('Audit trail up to date.', 'success');
+      } else {
+        showToast('Could not load audit trail from Firestore.', 'error');
+      }
     });
 
     document.addEventListener('DOMContentLoaded', loadAuditLogs);
-    window.addEventListener('esh-firebase-state-changed', loadAuditLogs);
+    window.addEventListener('esh-firebase-state-changed', (e) => {
+      if (!hasLoadedAuditLogs && e?.detail?.initialized) {
+        loadAuditLogs();
+      }
+    });
   </script>
 </body>
 

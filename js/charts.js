@@ -22,13 +22,23 @@
     return isDark() ? '#212529' : '#ffffff';
   }
   function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    })[char]);
+    return String(value ?? '').replace(
+      /[&<>"']/g,
+      (char) =>
+        ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        })[char]
+    );
   }
 
   function destroyAllCharts() {
-    chartInstances.forEach(c => { if (c) c.destroy(); });
+    chartInstances.forEach((c) => {
+      if (c) c.destroy();
+    });
     chartInstances = [];
   }
 
@@ -44,11 +54,11 @@
           bodyFont: { size: 11 },
           padding: 10,
           cornerRadius: 8,
-          boxPadding: 4,
+          boxPadding: 4
         },
-        ...extras.plugins,
+        ...extras.plugins
       },
-      ...extras,
+      ...extras
     };
   }
 
@@ -119,7 +129,7 @@
             backgroundColor: 'rgba(99,102,241,.7)',
             borderRadius: 6,
             barPercentage: 0.5,
-            order: 2,
+            order: 2
           },
           {
             label: 'Patients Registered',
@@ -132,7 +142,7 @@
             pointRadius: 4,
             pointBackgroundColor: '#22D3EE',
             borderWidth: 2.5,
-            order: 1,
+            order: 1
           },
           {
             label: 'Appointments',
@@ -140,16 +150,16 @@
             backgroundColor: 'rgba(245,158,11,.65)',
             borderRadius: 6,
             barPercentage: 0.5,
-            order: 2,
-          },
-        ],
+            order: 2
+          }
+        ]
       },
       options: baseOptions({
         scales: {
           x: { grid: { display: false }, ticks: { color: tickColor() } },
-          y: { grid: { color: gridColor() }, ticks: { color: tickColor(), precision: 0 }, beginAtZero: true },
-        },
-      }),
+          y: { grid: { color: gridColor() }, ticks: { color: tickColor(), precision: 0 }, beginAtZero: true }
+        }
+      })
     });
     chartInstances.push(ch1);
 
@@ -158,21 +168,23 @@
       type: 'bar',
       data: {
         labels: [],
-        datasets: [{
-          label: 'Active Patients',
-          data: [],
-          backgroundColor: ['#6366F1', '#EC4899', '#22D3EE', '#F59E0B', '#10B981', '#8B5CF6', '#F43F5E'],
-          borderRadius: 6,
-          barPercentage: 0.6,
-        }],
+        datasets: [
+          {
+            label: 'Active Patients',
+            data: [],
+            backgroundColor: ['#6366F1', '#EC4899', '#22D3EE', '#F59E0B', '#10B981', '#8B5CF6', '#F43F5E'],
+            borderRadius: 6,
+            barPercentage: 0.6
+          }
+        ]
       },
       options: baseOptions({
         indexAxis: 'y',
         scales: {
           x: { grid: { color: gridColor() }, ticks: { color: tickColor(), precision: 0 }, beginAtZero: true },
-          y: { grid: { display: false }, ticks: { color: tickColor(), font: { size: 11 } } },
-        },
-      }),
+          y: { grid: { display: false }, ticks: { color: tickColor(), font: { size: 11 } } }
+        }
+      })
     });
     chartInstances.push(ch2);
   }
@@ -219,29 +231,34 @@
             data: [0, 0, 0, 0, 0, 0, 0],
             backgroundColor: '#10B981',
             borderRadius: { topLeft: 0, topRight: 0, bottomLeft: 6, bottomRight: 6 },
-            barPercentage: 0.55,
+            barPercentage: 0.55
           },
           {
             label: 'Prescriptions',
             data: [0, 0, 0, 0, 0, 0, 0],
             backgroundColor: '#3B82F6',
-            barPercentage: 0.55,
+            barPercentage: 0.55
           },
           {
             label: 'Urgent / STAT Labs',
             data: [0, 0, 0, 0, 0, 0, 0],
             backgroundColor: '#F59E0B',
             borderRadius: { topLeft: 6, topRight: 6, bottomLeft: 0, bottomRight: 0 },
-            barPercentage: 0.55,
-          },
-        ],
+            barPercentage: 0.55
+          }
+        ]
       },
       options: baseOptions({
         scales: {
           x: { stacked: true, grid: { display: false }, ticks: { color: tickColor() } },
-          y: { stacked: true, grid: { color: gridColor() }, ticks: { color: tickColor(), precision: 0 }, beginAtZero: true },
-        },
-      }),
+          y: {
+            stacked: true,
+            grid: { color: gridColor() },
+            ticks: { color: tickColor(), precision: 0 },
+            beginAtZero: true
+          }
+        }
+      })
     });
     chartInstances.push(ch1);
 
@@ -250,14 +267,20 @@
       type: 'polarArea',
       data: {
         labels: [],
-        datasets: [{
-          data: [],
-          backgroundColor: [
-            'rgba(59,130,246,.7)', 'rgba(239,68,68,.7)', 'rgba(245,158,11,.7)',
-            'rgba(16,185,129,.7)', 'rgba(139,92,246,.7)', 'rgba(236,72,153,.7)'
-          ],
-          borderWidth: 0,
-        }],
+        datasets: [
+          {
+            data: [],
+            backgroundColor: [
+              'rgba(59,130,246,.7)',
+              'rgba(239,68,68,.7)',
+              'rgba(245,158,11,.7)',
+              'rgba(16,185,129,.7)',
+              'rgba(139,92,246,.7)',
+              'rgba(236,72,153,.7)'
+            ],
+            borderWidth: 0
+          }
+        ]
       },
       options: baseOptions({
         scales: { r: { grid: { color: gridColor() }, ticks: { display: false } } },
@@ -265,10 +288,10 @@
           legend: {
             display: true,
             position: 'bottom',
-            labels: { color: tickColor(), boxWidth: 10, padding: 12, font: { size: 11 } },
-          },
-        },
-      }),
+            labels: { color: tickColor(), boxWidth: 10, padding: 12, font: { size: 11 } }
+          }
+        }
+      })
     });
     chartInstances.push(ch2);
   }
@@ -318,7 +341,7 @@
             tension: 0.35,
             pointRadius: 4,
             pointBackgroundColor: '#8B5CF6',
-            borderWidth: 2.5,
+            borderWidth: 2.5
           },
           {
             label: 'Patient Registrations',
@@ -329,17 +352,17 @@
             tension: 0.35,
             pointRadius: 4,
             pointBackgroundColor: '#F43F5E',
-            borderWidth: 2.5,
-          },
-        ],
+            borderWidth: 2.5
+          }
+        ]
       },
       options: baseOptions({
         interaction: { mode: 'index', intersect: false },
         scales: {
           x: { grid: { display: false }, ticks: { color: tickColor() } },
-          y: { grid: { color: gridColor() }, ticks: { color: tickColor(), precision: 0 }, beginAtZero: true },
-        },
-      }),
+          y: { grid: { color: gridColor() }, ticks: { color: tickColor(), precision: 0 }, beginAtZero: true }
+        }
+      })
     });
     chartInstances.push(ch1);
 
@@ -348,12 +371,14 @@
       type: 'doughnut',
       data: {
         labels: ['Checked-In', 'Scheduled', 'In Consultation', 'Completed', 'Cancelled / No-Show'],
-        datasets: [{
-          data: [0, 0, 0, 0, 0],
-          backgroundColor: ['#10B981', '#F59E0B', '#3B82F6', '#6366F1', '#EF4444'],
-          borderWidth: 0,
-          hoverOffset: 8,
-        }],
+        datasets: [
+          {
+            data: [0, 0, 0, 0, 0],
+            backgroundColor: ['#10B981', '#F59E0B', '#3B82F6', '#6366F1', '#EF4444'],
+            borderWidth: 0,
+            hoverOffset: 8
+          }
+        ]
       },
       options: baseOptions({
         cutout: '65%',
@@ -361,10 +386,10 @@
           legend: {
             display: true,
             position: 'bottom',
-            labels: { color: tickColor(), boxWidth: 10, padding: 12, font: { size: 11 } },
-          },
-        },
-      }),
+            labels: { color: tickColor(), boxWidth: 10, padding: 12, font: { size: 11 } }
+          }
+        }
+      })
     });
     chartInstances.push(ch2);
   }
@@ -415,7 +440,7 @@
             tension: 0.35,
             pointRadius: 4,
             pointBackgroundColor: '#10B981',
-            borderWidth: 2.5,
+            borderWidth: 2.5
           },
           {
             label: 'Pending',
@@ -426,7 +451,7 @@
             tension: 0.35,
             pointRadius: 4,
             pointBackgroundColor: '#EF4444',
-            borderWidth: 2.5,
+            borderWidth: 2.5
           },
           {
             label: 'In Progress',
@@ -437,17 +462,17 @@
             tension: 0.35,
             pointRadius: 4,
             pointBackgroundColor: '#F59E0B',
-            borderWidth: 2.5,
-          },
-        ],
+            borderWidth: 2.5
+          }
+        ]
       },
       options: baseOptions({
         interaction: { mode: 'index', intersect: false },
         scales: {
           x: { grid: { display: false }, ticks: { color: tickColor() } },
-          y: { grid: { color: gridColor() }, ticks: { color: tickColor(), precision: 0 }, beginAtZero: true },
-        },
-      }),
+          y: { grid: { color: gridColor() }, ticks: { color: tickColor(), precision: 0 }, beginAtZero: true }
+        }
+      })
     });
     chartInstances.push(ch1);
 
@@ -456,15 +481,17 @@
       type: 'radar',
       data: {
         labels: ['Blood', 'Urine', 'Imaging', 'Ultrasound', 'Serum', 'Other'],
-        datasets: [{
-          label: 'Orders & Samples',
-          data: [0, 0, 0, 0, 0, 0],
-          borderColor: '#8B5CF6',
-          backgroundColor: 'rgba(139,92,246,.2)',
-          pointBackgroundColor: '#8B5CF6',
-          pointRadius: 4,
-          borderWidth: 2.5,
-        }],
+        datasets: [
+          {
+            label: 'Orders & Samples',
+            data: [0, 0, 0, 0, 0, 0],
+            borderColor: '#8B5CF6',
+            backgroundColor: 'rgba(139,92,246,.2)',
+            pointBackgroundColor: '#8B5CF6',
+            pointRadius: 4,
+            borderWidth: 2.5
+          }
+        ]
       },
       options: baseOptions({
         scales: {
@@ -473,11 +500,11 @@
             grid: { color: gridColor() },
             angleLines: { color: gridColor() },
             ticks: { display: false, precision: 0 },
-            pointLabels: { color: tickColor(), font: { size: 11 } },
-          },
+            pointLabels: { color: tickColor(), font: { size: 11 } }
+          }
         },
-        plugins: { legend: { display: false } },
-      }),
+        plugins: { legend: { display: false } }
+      })
     });
     chartInstances.push(ch2);
   }
@@ -486,7 +513,7 @@
     admin: buildAdminCharts,
     doctor: buildDoctorCharts,
     receptionist: buildReceptionistCharts,
-    labtech: buildLabTechCharts,
+    labtech: buildLabTechCharts
   };
 
   async function hydrateLiveCharts(role, charts) {
@@ -502,14 +529,18 @@
           window.ESH_Firebase.Patients.getAll(),
           window.ESH_Firebase.Departments.getAll(),
           window.ESH_Firebase.Appointments.getAll(),
-          db.collection('audit_logs').orderBy('timestamp', 'desc').limit(100).get()
+          window.ESH_Firebase.withTimeout(
+            db.collection('audit_logs').orderBy('timestamp', 'desc').limit(100).get(),
+            12000,
+            'Audit logs chart query timed out.'
+          )
         ]);
         const patients = pts.status === 'fulfilled' ? pts.value : [];
         const departments = depts.status === 'fulfilled' ? depts.value : [];
         const appointments = apts.status === 'fulfilled' ? apts.value : [];
         const auditLogs = [];
         if (audits.status === 'fulfilled') {
-          audits.value.forEach(doc => auditLogs.push(doc.data()));
+          audits.value.forEach((doc) => auditLogs.push(doc.data()));
         }
 
         if (charts[0]) {
@@ -520,14 +551,16 @@
         }
         if (charts[1]) {
           charts[1].data.labels = departments.length
-            ? departments.map(d => d.name || d.id)
+            ? departments.map((d) => d.name || d.id)
             : ['No Departments'];
           charts[1].data.datasets[0].data = departments.length
-            ? departments.map(d => {
-              const prefix = (d.name || '').toLowerCase().split(' ')[0];
-              const deptPatients = patients.filter(p => (p.department || '').toLowerCase().includes(prefix)).length;
-              return deptPatients || Number(d.occupied) || 0;
-            })
+            ? departments.map((d) => {
+                const prefix = (d.name || '').toLowerCase().split(' ')[0];
+                const deptPatients = patients.filter((p) =>
+                  (p.department || '').toLowerCase().includes(prefix)
+                ).length;
+                return deptPatients || Number(d.occupied) || 0;
+              })
             : [0];
           charts[1].update();
         }
@@ -547,12 +580,14 @@
         if (charts[0]) {
           charts[0].data.datasets[0].data = aggregateByWeekday(apts, ['date', 'createdAt']);
           charts[0].data.datasets[1].data = aggregateByWeekday(rxs, ['date', 'createdAt']);
-          charts[0].data.datasets[2].data = aggregateByWeekday(labs, ['date', 'createdAt'], l => /stat|urgent/i.test(l.urgency || ''));
+          charts[0].data.datasets[2].data = aggregateByWeekday(labs, ['date', 'createdAt'], (l) =>
+            /stat|urgent/i.test(l.urgency || '')
+          );
           charts[0].update();
         }
         if (charts[1]) {
           const counts = {};
-          diags.forEach(d => {
+          diags.forEach((d) => {
             const cat = d.category || 'General';
             counts[cat] = (counts[cat] || 0) + 1;
           });
@@ -576,11 +611,11 @@
           charts[0].update();
         }
         if (charts[1]) {
-          const checkedIn = apts.filter(a => a.status === 'Checked-In').length;
-          const scheduled = apts.filter(a => a.status === 'Scheduled').length;
-          const inConsult = apts.filter(a => a.status === 'In Consultation').length;
-          const completed = apts.filter(a => a.status === 'Completed').length;
-          const cancelled = apts.filter(a => /cancel|no-show/i.test(a.status || '')).length;
+          const checkedIn = apts.filter((a) => a.status === 'Checked-In').length;
+          const scheduled = apts.filter((a) => a.status === 'Scheduled').length;
+          const inConsult = apts.filter((a) => a.status === 'In Consultation').length;
+          const completed = apts.filter((a) => a.status === 'Completed').length;
+          const cancelled = apts.filter((a) => /cancel|no-show/i.test(a.status || '')).length;
           charts[1].data.datasets[0].data = [checkedIn, scheduled, inConsult, completed, cancelled];
           charts[1].update();
         }
@@ -592,29 +627,38 @@
           db.collection('lab_results').get()
         ]);
         const reqs = [];
-        reqSnap.forEach(d => reqs.push(d.data()));
+        reqSnap.forEach((d) => reqs.push(d.data()));
         const samples = [];
-        smpSnap.forEach(d => samples.push(d.data()));
+        smpSnap.forEach((d) => samples.push(d.data()));
         const results = [];
-        resSnap.forEach(d => results.push(d.data()));
+        resSnap.forEach((d) => results.push(d.data()));
 
         if (charts[0]) {
-          charts[0].data.datasets[0].data = aggregateByWeekday(reqs, ['date', 'createdAt'], r => /completed|ready/i.test(r.status || ''));
-          charts[0].data.datasets[1].data = aggregateByWeekday(reqs, ['date', 'createdAt'], r => /ordered|pending/i.test(r.status || ''));
-          charts[0].data.datasets[2].data = aggregateByWeekday(reqs, ['date', 'createdAt'], r => /sample|analysis|processing/i.test(r.status || ''));
+          charts[0].data.datasets[0].data = aggregateByWeekday(reqs, ['date', 'createdAt'], (r) =>
+            /completed|ready/i.test(r.status || '')
+          );
+          charts[0].data.datasets[1].data = aggregateByWeekday(reqs, ['date', 'createdAt'], (r) =>
+            /ordered|pending/i.test(r.status || '')
+          );
+          charts[0].data.datasets[2].data = aggregateByWeekday(reqs, ['date', 'createdAt'], (r) =>
+            /sample|analysis|processing/i.test(r.status || '')
+          );
           charts[0].update();
         }
         if (charts[1]) {
           const cats = ['Blood', 'Urine', 'Imaging', 'Ultrasound', 'Serum', 'Other'];
           const vals = cats.map((cat) => {
             if (cat === 'Other') {
-              return reqs.filter(r => {
+              return reqs.filter((r) => {
                 const s = (r.specimen || r.testName || '').toLowerCase();
-                return !['blood', 'urine', 'imaging', 'ultrasound', 'serum'].some(k => s.includes(k));
+                return !['blood', 'urine', 'imaging', 'ultrasound', 'serum'].some((k) => s.includes(k));
               }).length;
             }
-            return reqs.filter(r => (r.specimen || r.testName || '').toLowerCase().includes(cat.toLowerCase())).length
-              + samples.filter(s => (s.testName || '').toLowerCase().includes(cat.toLowerCase())).length;
+            return (
+              reqs.filter((r) => (r.specimen || r.testName || '').toLowerCase().includes(cat.toLowerCase()))
+                .length +
+              samples.filter((s) => (s.testName || '').toLowerCase().includes(cat.toLowerCase())).length
+            );
           });
           charts[1].data.labels = cats;
           charts[1].data.datasets[0].data = vals;
@@ -628,9 +672,21 @@
   }
 
   const ACTIVITY_ICON = {
-    success: { bg: 'var(--color-mint-100)', fg: 'var(--color-mint-500)', svg: '<polyline points="20 6 9 17 4 12"/>' },
-    warning: { bg: 'var(--color-amber-100)', fg: '#A5760F', svg: '<path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="10"/>' },
-    info: { bg: 'var(--color-blue-100)', fg: 'var(--color-blue-500)', svg: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>' },
+    success: {
+      bg: 'var(--color-mint-100)',
+      fg: 'var(--color-mint-500)',
+      svg: '<polyline points="20 6 9 17 4 12"/>'
+    },
+    warning: {
+      bg: 'var(--color-amber-100)',
+      fg: '#A5760F',
+      svg: '<path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="10"/>'
+    },
+    info: {
+      bg: 'var(--color-blue-100)',
+      fg: 'var(--color-blue-500)',
+      svg: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>'
+    }
   };
 
   function formatActivityTime(ts) {
@@ -647,9 +703,11 @@
       list.innerHTML = `<div class="activity-item"><div class="dot-icon" style="background:var(--color-blue-100);color:var(--color-blue-500)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${ACTIVITY_ICON.info.svg}</svg></div><div><div class="text">No recent Firestore activity recorded yet.</div><div class="time">Live feed</div></div></div>`;
       return;
     }
-    list.innerHTML = items.slice(0, 4).map((item) => {
-      const icon = ACTIVITY_ICON[item.type] || ACTIVITY_ICON.info;
-      return `
+    list.innerHTML = items
+      .slice(0, 4)
+      .map((item) => {
+        const icon = ACTIVITY_ICON[item.type] || ACTIVITY_ICON.info;
+        return `
         <div class="activity-item">
           <div class="dot-icon" style="background:${icon.bg};color:${icon.fg}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${icon.svg}</svg>
@@ -659,7 +717,8 @@
             <div class="time">${escapeHtml(item.time)}</div>
           </div>
         </div>`;
-    }).join('');
+      })
+      .join('');
   }
 
   function renderLiveActivity(role, data) {
@@ -673,38 +732,50 @@
         });
       });
     } else if (role === 'doctor') {
-      (data.labs || []).slice(0, 2).forEach((l) => items.push({
-        type: /stat|urgent/i.test(l.urgency || '') ? 'warning' : 'info',
-        html: `Lab order <b>${escapeHtml(l.testName)}</b> (${escapeHtml(l.status)}) for <b>${escapeHtml(l.patientName)}</b>`,
-        time: formatActivityTime(l.date)
-      }));
-      (data.diags || []).slice(0, 2).forEach((d) => items.push({
-        type: 'success',
-        html: `Diagnosis <b>${escapeHtml(d.condition)}</b> recorded for <b>${escapeHtml(d.patientName)}</b>`,
-        time: formatActivityTime(d.date)
-      }));
+      (data.labs || []).slice(0, 2).forEach((l) =>
+        items.push({
+          type: /stat|urgent/i.test(l.urgency || '') ? 'warning' : 'info',
+          html: `Lab order <b>${escapeHtml(l.testName)}</b> (${escapeHtml(l.status)}) for <b>${escapeHtml(l.patientName)}</b>`,
+          time: formatActivityTime(l.date)
+        })
+      );
+      (data.diags || []).slice(0, 2).forEach((d) =>
+        items.push({
+          type: 'success',
+          html: `Diagnosis <b>${escapeHtml(d.condition)}</b> recorded for <b>${escapeHtml(d.patientName)}</b>`,
+          time: formatActivityTime(d.date)
+        })
+      );
     } else if (role === 'receptionist') {
-      (data.apts || []).slice(0, 2).forEach((a) => items.push({
-        type: a.status === 'Checked-In' ? 'success' : 'info',
-        html: `<b>${escapeHtml(a.patientName)}</b> — ${escapeHtml(a.status)} (${escapeHtml(a.dept || 'OPD')})`,
-        time: formatActivityTime(a.date || a.time)
-      }));
-      (data.patients || []).slice(0, 2).forEach((p) => items.push({
-        type: 'success',
-        html: `Patient <b>${escapeHtml(p.name)}</b> (${escapeHtml(p.mrn)})`,
-        time: formatActivityTime(p.admissionDate || p.createdAt)
-      }));
+      (data.apts || []).slice(0, 2).forEach((a) =>
+        items.push({
+          type: a.status === 'Checked-In' ? 'success' : 'info',
+          html: `<b>${escapeHtml(a.patientName)}</b> — ${escapeHtml(a.status)} (${escapeHtml(a.dept || 'OPD')})`,
+          time: formatActivityTime(a.date || a.time)
+        })
+      );
+      (data.patients || []).slice(0, 2).forEach((p) =>
+        items.push({
+          type: 'success',
+          html: `Patient <b>${escapeHtml(p.name)}</b> (${escapeHtml(p.mrn)})`,
+          time: formatActivityTime(p.admissionDate || p.createdAt)
+        })
+      );
     } else if (role === 'labtech') {
-      (data.reqs || []).slice(0, 2).forEach((r) => items.push({
-        type: /stat|urgent/i.test(r.urgency || '') ? 'warning' : 'info',
-        html: `Order <b>${escapeHtml(r.testName)}</b> — ${escapeHtml(r.status || 'Ordered')}`,
-        time: formatActivityTime(r.date || r.createdAt)
-      }));
-      (data.results || []).slice(0, 2).forEach((res) => items.push({
-        type: /critical|abnormal/i.test(res.flag || '') ? 'warning' : 'success',
-        html: `Result <b>${escapeHtml(res.value)}</b> (${escapeHtml(res.flag || 'Normal')})`,
-        time: formatActivityTime(res.createdAt)
-      }));
+      (data.reqs || []).slice(0, 2).forEach((r) =>
+        items.push({
+          type: /stat|urgent/i.test(r.urgency || '') ? 'warning' : 'info',
+          html: `Order <b>${escapeHtml(r.testName)}</b> — ${escapeHtml(r.status || 'Ordered')}`,
+          time: formatActivityTime(r.date || r.createdAt)
+        })
+      );
+      (data.results || []).slice(0, 2).forEach((res) =>
+        items.push({
+          type: /critical|abnormal/i.test(res.flag || '') ? 'warning' : 'success',
+          html: `Result <b>${escapeHtml(res.value)}</b> (${escapeHtml(res.flag || 'Normal')})`,
+          time: formatActivityTime(res.createdAt)
+        })
+      );
     }
     renderActivityItems(items);
   }

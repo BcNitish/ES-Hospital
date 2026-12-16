@@ -5,6 +5,7 @@
    toasts, and generic modal open/close.
    ========================================================================== */
 
+/* exported renderSidebar, initSidebarBehavior */
 const ROLE_LABELS = {
   admin: 'Administrator',
   doctor: 'Doctor',
@@ -21,27 +22,41 @@ const ROLE_LABELS = {
    per role (see the data-role-only panels on those pages). */
 
 const ICONS = {
-  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+  users:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
-  userPlus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>',
-  building: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 22V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v18"/><path d="M2 22h20"/><path d="M9 8h1M9 12h1M9 16h1M14 8h1M14 12h1M14 16h1"/></svg>',
-  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  userPlus:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="17" y1="11" x2="23" y2="11"/></svg>',
+  building:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 22V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v18"/><path d="M2 22h20"/><path d="M9 8h1M9 12h1M9 16h1M14 8h1M14 12h1M14 16h1"/></svg>',
+  settings:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   logs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/><line x1="9" y1="9" x2="10" y2="9"/></svg>',
   db: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>',
-  history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
-  stethoscope: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 4.2 2.3.3.3 0 1 0 4.8 2.3M8 2v3a4 4 0 0 0 8 0V2"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg>',
+  history:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+  stethoscope:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 4.2 2.3.3.3 0 1 0 4.8 2.3M8 2v3a4 4 0 0 0 8 0V2"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg>',
   pill: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>',
-  flask: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6l-6 10a1 1 0 0 0 1 1.5h14a1 1 0 0 0 1-1.5L14 9V3"/></svg>',
+  flask:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6l-6 10a1 1 0 0 0 1 1.5h14a1 1 0 0 0 1-1.5L14 9V3"/></svg>',
   file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>',
-  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
-  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
-  checkIn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11"/></svg>',
+  search:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+  calendar:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+  checkIn:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11"/></svg>',
   vial: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 2h7M9 2v7.5L4 19a2 2 0 0 0 1.8 3h12.4a2 2 0 0 0 1.8-3l-5-9.5V2"/><path d="M8 14h8"/></svg>',
   edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>',
-  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
-  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
-  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>',
-  sparkle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>',
+  upload:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+  clock:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+  chart:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>',
+  sparkle:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>'
 };
 
 const NAV_CONFIG = {
@@ -52,8 +67,8 @@ const NAV_CONFIG = {
       { label: 'Departments', href: 'departments.html', icon: ICONS.building },
       { label: 'System Settings', href: 'system-settings.html', icon: ICONS.settings },
       { label: 'Audit Logs', href: 'audit-logs.html', icon: ICONS.logs },
-      { label: 'Database Performance', href: 'index-analyzer.html', icon: ICONS.db },
-    ],
+      { label: 'Database Performance', href: 'index-analyzer.html', icon: ICONS.db }
+    ]
   },
   doctor: {
     groupLabel: 'Doctor',
@@ -63,8 +78,8 @@ const NAV_CONFIG = {
       { label: 'Diagnosis', href: 'diagnosis.html', icon: ICONS.stethoscope },
       { label: 'Prescriptions', href: 'prescriptions.html', icon: ICONS.pill },
       { label: 'Lab Requests', href: 'lab-requests.html', icon: ICONS.flask },
-      { label: 'Medical Reports', href: 'reports.html', icon: ICONS.file },
-    ],
+      { label: 'Medical Reports', href: 'reports.html', icon: ICONS.file }
+    ]
   },
   receptionist: {
     groupLabel: 'Receptionist',
@@ -73,8 +88,8 @@ const NAV_CONFIG = {
       { label: 'Patient Search', href: 'search.html', icon: ICONS.search },
       { label: 'Appointments', href: 'appointments.html', icon: ICONS.calendar },
       { label: 'Check-In', href: 'check-in.html', icon: ICONS.checkIn },
-      { label: 'Patient Information', href: 'patients.html', icon: ICONS.user },
-    ],
+      { label: 'Patient Information', href: 'patients.html', icon: ICONS.user }
+    ]
   },
   labtech: {
     groupLabel: 'Lab Technician',
@@ -83,9 +98,9 @@ const NAV_CONFIG = {
       { label: 'Sample Management', href: 'sample-management.html', icon: ICONS.vial },
       { label: 'Enter Results', href: 'enter-results.html', icon: ICONS.edit },
       { label: 'Upload Reports', href: 'upload-reports.html', icon: ICONS.upload },
-      { label: 'Lab History', href: 'lab-history.html', icon: ICONS.history },
-    ],
-  },
+      { label: 'Lab History', href: 'lab-history.html', icon: ICONS.history }
+    ]
+  }
 };
 
 // Shared across every role — visible to all, though each page may tailor
@@ -93,7 +108,7 @@ const NAV_CONFIG = {
 const SHARED_NAV_ITEMS = [
   { label: 'Smart Search', href: 'search.html', icon: ICONS.search },
   { label: 'Analytics', href: 'analytics.html', icon: ICONS.chart },
-  { label: 'Clinical Lookup', href: 'ai-search.html', icon: ICONS.sparkle, badge: 'Ref' },
+  { label: 'Clinical Lookup', href: 'ai-search.html', icon: ICONS.sparkle, badge: 'Ref' }
 ];
 
 const PAGE_ROLE_ACCESS = {
@@ -208,7 +223,12 @@ function getCurrentUser() {
 // on any protected page; index.html itself never calls this.
 function requireAuth() {
   const currentPage = (location.pathname.split('/').pop() || '').toLowerCase();
-  if (currentPage === '' || currentPage === 'index.html' || currentPage === 'patient-portal.html' || currentPage === 'admin-register.html') {
+  if (
+    currentPage === '' ||
+    currentPage === 'index.html' ||
+    currentPage === 'patient-portal.html' ||
+    currentPage === 'admin-register.html'
+  ) {
     return;
   }
 
@@ -259,13 +279,17 @@ async function signOut() {
 }
 
 function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  })[char]);
+  return String(value ?? '').replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[char]
+  );
 }
 
 function isSafeLocalPageLink(link) {
@@ -275,9 +299,11 @@ function isSafeLocalPageLink(link) {
 /* ---------------- Toasts ---------------- */
 
 const TOAST_ICONS = {
-  success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>',
-  error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
-  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+  success:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>',
+  error:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
 };
 
 function showToast(message, type = 'info', duration = 3200) {
@@ -339,8 +365,9 @@ function applyTheme(theme) {
 }
 
 function initTheme() {
-  const saved = localStorage.getItem('hps-theme')
-    || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const saved =
+    localStorage.getItem('hps-theme') ||
+    (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   applyTheme(saved);
 
   document.querySelectorAll('.theme-toggle').forEach((btn) => {
@@ -369,7 +396,10 @@ function initSidebarBehavior() {
     }
     collapseBtn.addEventListener('click', () => {
       shell.classList.toggle('sidebar-collapsed');
-      localStorage.setItem('hps-sidebar-collapsed', shell.classList.contains('sidebar-collapsed') ? '1' : '0');
+      localStorage.setItem(
+        'hps-sidebar-collapsed',
+        shell.classList.contains('sidebar-collapsed') ? '1' : '0'
+      );
     });
   }
 
@@ -501,18 +531,24 @@ function initSidebarIdentity() {
   if (roleEl) {
     const roleTxt = user.roleLabel || ROLE_LABELS[user.role] || user.role || '';
     const idTxt = user.staffId || user.id;
-    const cleanId = idTxt && !/^PENDING-/i.test(String(idTxt))
-      ? String(idTxt)
-      : '';
+    const cleanId = idTxt && !/^PENDING-/i.test(String(idTxt)) ? String(idTxt) : '';
     roleEl.textContent = cleanId ? `${roleTxt} (${cleanId})` : roleTxt;
   }
   if (avatarEl) {
-    avatarEl.textContent = user.name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+    avatarEl.textContent = user.name
+      .split(' ')
+      .map((p) => p[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
   }
 
   // Hide nav sections restricted to a role the current user doesn't have.
   document.querySelectorAll('[data-role-only]').forEach((group) => {
-    const allowed = group.getAttribute('data-role-only').split(',').map((r) => r.trim());
+    const allowed = group
+      .getAttribute('data-role-only')
+      .split(',')
+      .map((r) => r.trim());
     if (!allowed.includes(user.role)) group.style.display = 'none';
   });
 }
@@ -533,7 +569,8 @@ function addBackButton() {
 
   const mobileMenuBtn = document.querySelector('.mobile-menu-btn');
   if (mobileMenuBtn) {
-    mobileMenuBtn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
+    mobileMenuBtn.innerHTML =
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>';
     mobileMenuBtn.setAttribute('aria-label', 'Back to dashboard');
     mobileMenuBtn.setAttribute('title', 'Back to dashboard');
   }
@@ -546,7 +583,8 @@ function addBackButton() {
   backButton.className = 'dashboard-back-button';
   backButton.setAttribute('aria-label', 'Back to dashboard');
   backButton.title = 'Back to dashboard';
-  backButton.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span>Dashboard</span>';
+  backButton.innerHTML =
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span>Dashboard</span>';
   backButton.addEventListener('click', () => {
     location.assign('dashboard.html');
   });
@@ -578,7 +616,10 @@ function updateFirebaseStatusBadge(state) {
     statusMsg = `Firebase: Live (${lat}) · ${activeProjectId}`;
     if (text) text.textContent = `Firebase: Live (${lat})`;
   } else if (isReal) {
-    if (state.errorMessage && (state.errorMessage.includes('rules') || state.errorMessage.includes('permission'))) {
+    if (
+      state.errorMessage &&
+      (state.errorMessage.includes('rules') || state.errorMessage.includes('permission'))
+    ) {
       badge.classList.add('warning');
       statusMsg = `Firebase: Secure Rules Required · ${activeProjectId}`;
       if (text) text.textContent = 'Firebase: Secure Rules Required';
@@ -778,8 +819,8 @@ function wireFirebaseModalEvents() {
         apiKey: key,
         authDomain: domain || `${pid}.firebaseapp.com`,
         storageBucket: storage || `${pid}.appspot.com`,
-        messagingSenderId: "109876543210",
-        appId: "1:109876543210:web:eshospital"
+        messagingSenderId: '109876543210',
+        appId: '1:109876543210:web:eshospital'
       };
 
       try {
@@ -823,11 +864,14 @@ function wireFirebaseModalEvents() {
     copyBtn.disabled = true;
     copyBtn.addEventListener('click', () => {
       const text = document.getElementById('fbSecurityRulesBox').innerText;
-      navigator.clipboard.writeText(text).then(() => {
-        showToast('Firestore rules copied to clipboard!', 'success');
-      }).catch((error) => {
-        showToast('Could not copy Firestore rules: ' + error.message, 'error');
-      });
+      navigator.clipboard
+        .writeText(text)
+        .then(() => {
+          showToast('Firestore rules copied to clipboard!', 'success');
+        })
+        .catch((error) => {
+          showToast('Could not copy Firestore rules: ' + error.message, 'error');
+        });
     });
   }
 
@@ -835,10 +879,14 @@ function wireFirebaseModalEvents() {
   if (window.ESH_FIREBASE_CONFIG) {
     const active = window.ESH_FIREBASE_CONFIG.get();
     if (active) {
-      if (document.getElementById('fbCfgProjectId')) document.getElementById('fbCfgProjectId').value = active.projectId || '';
-      if (document.getElementById('fbCfgApiKey')) document.getElementById('fbCfgApiKey').value = active.apiKey || '';
-      if (document.getElementById('fbCfgAuthDomain')) document.getElementById('fbCfgAuthDomain').value = active.authDomain || '';
-      if (document.getElementById('fbCfgStorage')) document.getElementById('fbCfgStorage').value = active.storageBucket || '';
+      if (document.getElementById('fbCfgProjectId'))
+        document.getElementById('fbCfgProjectId').value = active.projectId || '';
+      if (document.getElementById('fbCfgApiKey'))
+        document.getElementById('fbCfgApiKey').value = active.apiKey || '';
+      if (document.getElementById('fbCfgAuthDomain'))
+        document.getElementById('fbCfgAuthDomain').value = active.authDomain || '';
+      if (document.getElementById('fbCfgStorage'))
+        document.getElementById('fbCfgStorage').value = active.storageBucket || '';
     }
   }
 }
@@ -859,7 +907,10 @@ function updateFirebaseModalState(state) {
     title.textContent = `Connected to Cloud Firestore (${state.latencyMs ? state.latencyMs + 'ms' : 'Live'})`;
     desc.textContent = `Project: ${activeProjectId} · Realtime Cloud Firestore sync is online.`;
   } else if (isReal) {
-    if (state.errorMessage && (state.errorMessage.includes('rules') || state.errorMessage.includes('permission'))) {
+    if (
+      state.errorMessage &&
+      (state.errorMessage.includes('rules') || state.errorMessage.includes('permission'))
+    ) {
       icon.classList.add('amber');
       title.textContent = `Firebase Linked: ${activeProjectId} (Rules Required)`;
       desc.textContent = `Firestore access is denied. Deploy the secure rules shown below and verify the staff account is approved.`;
@@ -1019,27 +1070,40 @@ async function syncNotificationsFromFirestore() {
     const uid = window.ESH_Firebase.auth?.currentUser?.uid;
     if (!uid || !window.ESH_Firebase.db) return;
 
-    const snap = await window.ESH_Firebase.db.collection('notifications').get();
+    const withTimeout = window.ESH_Firebase.withTimeout || ((p) => p);
+    const snap = await withTimeout(
+      window.ESH_Firebase.db.collection('notifications').get(),
+      10000,
+      'Notifications sync timed out.'
+    );
     if (snap.empty) {
       const seedBatch = window.ESH_Firebase.db.batch();
       const now = Date.now();
       ESH_DEFAULT_NOTIFICATIONS.forEach((n, idx) => {
         const ref = window.ESH_Firebase.db.collection('notifications').doc(n.id);
-        seedBatch.set(ref, {
-          id: n.id,
-          category: n.category,
-          title: n.title,
-          desc: n.desc,
-          link: n.link || '',
-          createdAt: new Date(now - (idx + 1) * 900000).toISOString(),
-          readBy: n.read ? [uid] : [],
-          dismissedBy: []
-        }, { merge: true });
+        seedBatch.set(
+          ref,
+          {
+            id: n.id,
+            category: n.category,
+            title: n.title,
+            desc: n.desc,
+            link: n.link || '',
+            createdAt: new Date(now - (idx + 1) * 900000).toISOString(),
+            readBy: n.read ? [uid] : [],
+            dismissedBy: []
+          },
+          { merge: true }
+        );
       });
       await seedBatch.commit().catch(() => {});
     }
 
-    const latest = await window.ESH_Firebase.db.collection('notifications').get();
+    const latest = await withTimeout(
+      window.ESH_Firebase.db.collection('notifications').get(),
+      10000,
+      'Notifications fetch timed out.'
+    );
     const items = [];
     latest.forEach((doc) => {
       const d = doc.data() || {};
@@ -1068,7 +1132,7 @@ async function syncNotificationsFromFirestore() {
 function updateNotificationBadgeState(notifs) {
   const dot = document.getElementById('notifBadgeDot') || document.querySelector('#notificationBtn .dot');
   const btn = document.getElementById('notificationBtn');
-  const unreadCount = notifs.filter(n => !n.read).length;
+  const unreadCount = notifs.filter((n) => !n.read).length;
 
   if (dot) {
     if (unreadCount > 0) {
@@ -1079,7 +1143,8 @@ function updateNotificationBadgeState(notifs) {
   }
 
   if (btn) {
-    const titleText = unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications (All caught up)';
+    const titleText =
+      unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications (All caught up)';
     btn.setAttribute('title', titleText);
     btn.setAttribute('aria-label', titleText);
   }
@@ -1142,7 +1207,9 @@ function renderNotificationItems() {
     return;
   }
 
-  listEl.innerHTML = notifs.map(item => `
+  listEl.innerHTML = notifs
+    .map(
+      (item) => `
     <div class="notif-item${item.read ? '' : ' unread'}" data-id="${escapeHtml(item.id)}" data-link="${escapeHtml(isSafeLocalPageLink(item.link) ? item.link.trim() : '')}">
       ${getNotificationCategoryIcon(item.category)}
       <div class="notif-body">
@@ -1159,10 +1226,12 @@ function renderNotificationItems() {
         </button>
       </div>
     </div>
-  `).join('');
+  `
+    )
+    .join('');
 
   // Wire item clicks
-  listEl.querySelectorAll('.notif-item').forEach(el => {
+  listEl.querySelectorAll('.notif-item').forEach((el) => {
     el.addEventListener('click', (e) => {
       if (e.target.closest('.notif-dismiss-btn')) return;
       const id = el.getAttribute('data-id');
@@ -1175,7 +1244,7 @@ function renderNotificationItems() {
   });
 
   // Wire dismiss buttons
-  listEl.querySelectorAll('.notif-dismiss-btn').forEach(btn => {
+  listEl.querySelectorAll('.notif-dismiss-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const id = btn.getAttribute('data-dismiss');
@@ -1186,30 +1255,38 @@ function renderNotificationItems() {
 
 function markNotificationAsRead(id) {
   const notifs = getNotifications();
-  const target = notifs.find(n => n.id === id);
+  const target = notifs.find((n) => n.id === id);
   if (target && !target.read) {
     target.read = true;
     saveNotifications(notifs);
     renderNotificationItems();
     const uid = window.ESH_Firebase?.auth?.currentUser?.uid;
     if (uid && window.ESH_Firebase?.db && typeof firebase !== 'undefined') {
-      window.ESH_Firebase.db.collection('notifications').doc(id).update({
-        readBy: firebase.firestore.FieldValue.arrayUnion(uid)
-      }).catch(() => {});
+      window.ESH_Firebase.db
+        .collection('notifications')
+        .doc(id)
+        .update({
+          readBy: firebase.firestore.FieldValue.arrayUnion(uid)
+        })
+        .catch(() => {});
     }
   }
 }
 
 function dismissNotification(id) {
   let notifs = getNotifications();
-  notifs = notifs.filter(n => n.id !== id);
+  notifs = notifs.filter((n) => n.id !== id);
   saveNotifications(notifs);
   renderNotificationItems();
   const uid = window.ESH_Firebase?.auth?.currentUser?.uid;
   if (uid && window.ESH_Firebase?.db && typeof firebase !== 'undefined') {
-    window.ESH_Firebase.db.collection('notifications').doc(id).update({
-      dismissedBy: firebase.firestore.FieldValue.arrayUnion(uid)
-    }).catch(() => {});
+    window.ESH_Firebase.db
+      .collection('notifications')
+      .doc(id)
+      .update({
+        dismissedBy: firebase.firestore.FieldValue.arrayUnion(uid)
+      })
+      .catch(() => {});
   }
 }
 
@@ -1217,14 +1294,18 @@ function markAllNotificationsAsRead() {
   const notifs = getNotifications();
   const uid = window.ESH_Firebase?.auth?.currentUser?.uid;
   let changed = false;
-  notifs.forEach(n => {
+  notifs.forEach((n) => {
     if (!n.read) {
       n.read = true;
       changed = true;
       if (uid && window.ESH_Firebase?.db && typeof firebase !== 'undefined') {
-        window.ESH_Firebase.db.collection('notifications').doc(n.id).update({
-          readBy: firebase.firestore.FieldValue.arrayUnion(uid)
-        }).catch(() => {});
+        window.ESH_Firebase.db
+          .collection('notifications')
+          .doc(n.id)
+          .update({
+            readBy: firebase.firestore.FieldValue.arrayUnion(uid)
+          })
+          .catch(() => {});
       }
     }
   });
@@ -1240,9 +1321,13 @@ function clearAllNotifications() {
   const uid = window.ESH_Firebase?.auth?.currentUser?.uid;
   if (uid && window.ESH_Firebase?.db && typeof firebase !== 'undefined') {
     notifs.forEach((n) => {
-      window.ESH_Firebase.db.collection('notifications').doc(n.id).update({
-        dismissedBy: firebase.firestore.FieldValue.arrayUnion(uid)
-      }).catch(() => {});
+      window.ESH_Firebase.db
+        .collection('notifications')
+        .doc(n.id)
+        .update({
+          dismissedBy: firebase.firestore.FieldValue.arrayUnion(uid)
+        })
+        .catch(() => {});
     });
   }
   saveNotifications([]);
@@ -1264,7 +1349,14 @@ function toggleNotificationPopover() {
 
 function initNotificationsUI() {
   const page = (location.pathname.split('/').pop() || '').toLowerCase();
-  const onLoginPage = page === '' || page === 'index.html' || page === 'admin-register.html' || page === 'patient-portal.html' || !!document.querySelector('.login-shell') || !!document.getElementById('loginForm') || !!document.getElementById('formStaffLogin');
+  const onLoginPage =
+    page === '' ||
+    page === 'index.html' ||
+    page === 'admin-register.html' ||
+    page === 'patient-portal.html' ||
+    !!document.querySelector('.login-shell') ||
+    !!document.getElementById('loginForm') ||
+    !!document.getElementById('formStaffLogin');
   if (onLoginPage) return;
 
   const topbarRight = document.querySelector('.topbar-right');
@@ -1406,7 +1498,7 @@ function initNotificationsUI() {
 }
 
 // Global notify helper
-window.ESH_Notify = function(title, desc, category = 'system', link = '') {
+window.ESH_Notify = function (title, desc, category = 'system', link = '') {
   const id = 'notif-' + Date.now();
   const createdAt = new Date().toISOString();
   const notifs = getNotifications();
@@ -1428,17 +1520,21 @@ window.ESH_Notify = function(title, desc, category = 'system', link = '') {
 
   const uid = window.ESH_Firebase?.auth?.currentUser?.uid;
   if (uid && window.ESH_Firebase?.db) {
-    window.ESH_Firebase.db.collection('notifications').doc(id).set({
-      id,
-      category,
-      title,
-      desc,
-      link,
-      createdAt,
-      actorUid: uid,
-      readBy: [],
-      dismissedBy: []
-    }).catch(() => {});
+    window.ESH_Firebase.db
+      .collection('notifications')
+      .doc(id)
+      .set({
+        id,
+        category,
+        title,
+        desc,
+        link,
+        createdAt,
+        actorUid: uid,
+        readBy: [],
+        dismissedBy: []
+      })
+      .catch(() => {});
   }
 };
 
@@ -1449,7 +1545,15 @@ function bootApp() {
 
   // Every page except the sign-in page lives inside the protected app shell.
   const page = (location.pathname.split('/').pop() || '').toLowerCase();
-  const onLoginPage = page === '' || page === 'index.html' || page === 'admin-register.html' || page === 'patient-portal.html' || !!document.querySelector('.login-shell') || !!document.getElementById('loginForm') || !!document.getElementById('formStaffLogin') || !!document.getElementById('formAdminRegister');
+  const onLoginPage =
+    page === '' ||
+    page === 'index.html' ||
+    page === 'admin-register.html' ||
+    page === 'patient-portal.html' ||
+    !!document.querySelector('.login-shell') ||
+    !!document.getElementById('loginForm') ||
+    !!document.getElementById('formStaffLogin') ||
+    !!document.getElementById('formAdminRegister');
   if (!onLoginPage) {
     requireAuth();
     const currentUser = getCurrentUser();
@@ -1466,7 +1570,7 @@ function bootApp() {
     addBackButton();
     setupTopbarLayout();
     initSidebarIdentity();
-    
+
     wireLogoutButtons();
     initNotificationsUI();
   }
@@ -1474,6 +1578,9 @@ function bootApp() {
   // Initialize Firebase UI badge and modal on all pages
   initFirebaseUI();
 }
+
+window.renderSidebar = renderSidebar;
+window.initSidebarBehavior = initSidebarBehavior;
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', bootApp);

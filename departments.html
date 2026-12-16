@@ -122,8 +122,10 @@
   })[char]);
 
   async function loadDepartments() {
+    if (loadDepartments._inFlight) return;
+    loadDepartments._inFlight = true;
     const grid = document.getElementById('deptGrid');
-    if (!grid) return;
+    if (!grid) { loadDepartments._inFlight = false; return; }
     try {
       const [deptRes, staffRes, patRes] = await Promise.allSettled([
         window.ESH_Firebase?.Departments?.getAll?.() || Promise.resolve([]),
@@ -132,6 +134,7 @@
       ]);
       const depts = deptRes.status === 'fulfilled' ? deptRes.value : [];
       if (deptRes.status === 'rejected') throw deptRes.reason;
+      loadDepartments._loaded = true;
       deptsList = Array.isArray(depts) ? depts : [];
       const staffAll = staffRes.status === 'fulfilled' ? staffRes.value : [];
       const patAll = patRes.status === 'fulfilled' ? patRes.value : [];
@@ -168,6 +171,8 @@
       }).join('');
     } catch (e) {
       grid.innerHTML = `<div class="placeholder-panel"><p>Error loading departments: ${escapeHtml(e.message)}</p></div>`;
+    } finally {
+      loadDepartments._inFlight = false;
     }
   }
 
@@ -236,7 +241,9 @@
   });
 
   document.addEventListener('DOMContentLoaded', loadDepartments);
-  window.addEventListener('esh-firebase-state-changed', loadDepartments);
+  window.addEventListener('esh-firebase-state-changed', (e) => {
+    if (!loadDepartments._loaded && e?.detail?.initialized) loadDepartments();
+  });
 </script>
 </body>
 </html>

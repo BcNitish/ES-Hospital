@@ -41,89 +41,591 @@
     }
   }
 
+  function withPromiseTimeout(promise, ms = 12000, errorMessage = 'Cloud Firestore request timed out.') {
+    let timerId;
+    const timeoutPromise = new Promise((_, reject) => {
+      timerId = setTimeout(() => reject(new Error(errorMessage)), ms);
+    });
+    return Promise.race([Promise.resolve(promise), timeoutPromise]).finally(() => {
+      clearTimeout(timerId);
+    });
+  }
+
   async function trustedApiRequest(path, method, body, user) {
     const signedInUser = user || ESH_Firebase.auth?.currentUser;
     if (!signedInUser) throw new Error('A Firebase sign-in is required.');
-    const token = await signedInUser.getIdToken();
+    const token = await withPromiseTimeout(
+      signedInUser.getIdToken(),
+      8000,
+      'Authentication token lookup timed out. Refresh and try again.'
+    );
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     let response;
     try {
       response = await fetch(path, {
         method: method || 'GET',
-        headers: Object.assign({ Authorization: 'Bearer ' + token }, body ? { 'Content-Type': 'application/json' } : {}),
+        headers: Object.assign(
+          { Authorization: 'Bearer ' + token },
+          body ? { 'Content-Type': 'application/json' } : {}
+        ),
         body: body ? JSON.stringify(body) : undefined,
         cache: 'no-store',
         signal: controller.signal
       });
     } catch (error) {
-      if (error && error.name === 'AbortError') throw new Error('The server did not respond. Check that npm start is running and try again.');
+      if (error && error.name === 'AbortError')
+        throw new Error('The server did not respond. Check that npm start is running and try again.');
       throw error;
     } finally {
       clearTimeout(timeout);
     }
     let result;
-    try { result = await response.json(); } catch { result = {}; }
+    try {
+      result = await response.json();
+    } catch {
+      result = {};
+    }
     if (!response.ok) throw new Error(result.error || 'The trusted server rejected the request.');
     return result;
   }
 
   const SEED_PATIENTS_DATA = [
-    { mrn: 'MRN-10492', patientId: 'MRN-10492', name: 'Eleanor Vance', age: 46, gender: 'Female', bloodGroup: 'A+', phone: '+91 98452 34890', email: 'eleanor.vance@example.com', address: '124 MG Road, Indiranagar, Bengaluru, Karnataka 560038', emergencyContact: 'Rajesh Vance (Spouse) - +91 98452 34891', doctor: 'Dr. Aisha Rao', doctorId: 'DR-2291', department: 'Cardiology', condition: 'Hypertension Stage II', admissionDate: '2026-03-28', status: 'Active' },
-    { mrn: 'MRN-10493', patientId: 'MRN-10493', name: 'David Chen', age: 34, gender: 'Male', bloodGroup: 'O+', phone: '+91 97413 45671', email: 'david.chen@example.com', address: '42 80ft Road, Koramangala 4th Block, Bengaluru, Karnataka 560034', emergencyContact: 'Lily Chen (Sister) - +91 97413 45672', doctor: 'Dr. Meera Iyer', doctorId: 'DR-2308', department: 'Neurology', condition: 'Chronic Migraine', admissionDate: '2026-04-01', status: 'Active' },
-    { mrn: 'MRN-10494', patientId: 'MRN-10494', name: 'Amara Okafor', age: 29, gender: 'Female', bloodGroup: 'B+', phone: '+91 98804 56782', email: 'amara.okafor@example.com', address: '88 Road No. 36, Jubilee Hills, Hyderabad, Telangana 500033', emergencyContact: 'Chidi Okafor (Brother) - +91 98804 56783', doctor: 'Dr. Aisha Rao', doctorId: 'DR-2291', department: 'Cardiology', condition: 'Mitral Valve Prolapse', admissionDate: '2026-04-02', status: 'Under Observation' },
-    { mrn: 'MRN-10495', patientId: 'MRN-10495', name: 'Lucas Rossi', age: 62, gender: 'Male', bloodGroup: 'AB-', phone: '+91 99015 67893', email: 'lucas.rossi@example.com', address: '302 Bandra West, Mumbai, Maharashtra 400050', emergencyContact: 'Sofia Rossi (Wife) - +91 99015 67894', doctor: 'Dr. Aisha Rao', doctorId: 'DR-2291', department: 'Cardiology', condition: 'Coronary Artery Disease', admissionDate: '2026-03-15', status: 'Active' },
-    { mrn: 'MRN-10496', patientId: 'MRN-10496', name: 'Hannah Wright', age: 8, gender: 'Female', bloodGroup: 'O-', phone: '+91 94486 78904', email: 'parent.wright@example.com', address: '15 Anna Nagar 2nd Avenue, Chennai, Tamil Nadu 600040', emergencyContact: 'James Wright (Father) - +91 94486 78905', doctor: 'Dr. Wen Zhao', doctorId: 'DR-2314', department: 'Pediatrics', condition: 'Pediatric Asthma', admissionDate: '2026-04-03', status: 'Active' },
-    { mrn: 'MRN-10497', patientId: 'MRN-10497', name: 'Marcus Sterling', age: 51, gender: 'Male', bloodGroup: 'A-', phone: '+91 96117 89015', email: 'm.sterling@example.com', address: '77 Poorvi Marg, Vasant Vihar, New Delhi 110057', emergencyContact: 'Claire Sterling (Daughter) - +91 96117 89016', doctor: 'Dr. Meera Iyer', doctorId: 'DR-2308', department: 'Neurology', condition: 'Peripheral Neuropathy', admissionDate: '2026-03-22', status: 'Discharged' }
+    {
+      mrn: 'MRN-10492',
+      patientId: 'MRN-10492',
+      name: 'Eleanor Vance',
+      age: 46,
+      gender: 'Female',
+      bloodGroup: 'A+',
+      phone: '+91 98452 34890',
+      email: 'eleanor.vance@example.com',
+      address: '124 MG Road, Indiranagar, Bengaluru, Karnataka 560038',
+      emergencyContact: 'Rajesh Vance (Spouse) - +91 98452 34891',
+      doctor: 'Dr. Aisha Rao',
+      doctorId: 'DR-2291',
+      department: 'Cardiology',
+      condition: 'Hypertension Stage II',
+      admissionDate: '2026-03-28',
+      status: 'Active'
+    },
+    {
+      mrn: 'MRN-10493',
+      patientId: 'MRN-10493',
+      name: 'David Chen',
+      age: 34,
+      gender: 'Male',
+      bloodGroup: 'O+',
+      phone: '+91 97413 45671',
+      email: 'david.chen@example.com',
+      address: '42 80ft Road, Koramangala 4th Block, Bengaluru, Karnataka 560034',
+      emergencyContact: 'Lily Chen (Sister) - +91 97413 45672',
+      doctor: 'Dr. Meera Iyer',
+      doctorId: 'DR-2308',
+      department: 'Neurology',
+      condition: 'Chronic Migraine',
+      admissionDate: '2026-04-01',
+      status: 'Active'
+    },
+    {
+      mrn: 'MRN-10494',
+      patientId: 'MRN-10494',
+      name: 'Amara Okafor',
+      age: 29,
+      gender: 'Female',
+      bloodGroup: 'B+',
+      phone: '+91 98804 56782',
+      email: 'amara.okafor@example.com',
+      address: '88 Road No. 36, Jubilee Hills, Hyderabad, Telangana 500033',
+      emergencyContact: 'Chidi Okafor (Brother) - +91 98804 56783',
+      doctor: 'Dr. Aisha Rao',
+      doctorId: 'DR-2291',
+      department: 'Cardiology',
+      condition: 'Mitral Valve Prolapse',
+      admissionDate: '2026-04-02',
+      status: 'Under Observation'
+    },
+    {
+      mrn: 'MRN-10495',
+      patientId: 'MRN-10495',
+      name: 'Lucas Rossi',
+      age: 62,
+      gender: 'Male',
+      bloodGroup: 'AB-',
+      phone: '+91 99015 67893',
+      email: 'lucas.rossi@example.com',
+      address: '302 Bandra West, Mumbai, Maharashtra 400050',
+      emergencyContact: 'Sofia Rossi (Wife) - +91 99015 67894',
+      doctor: 'Dr. Aisha Rao',
+      doctorId: 'DR-2291',
+      department: 'Cardiology',
+      condition: 'Coronary Artery Disease',
+      admissionDate: '2026-03-15',
+      status: 'Active'
+    },
+    {
+      mrn: 'MRN-10496',
+      patientId: 'MRN-10496',
+      name: 'Hannah Wright',
+      age: 8,
+      gender: 'Female',
+      bloodGroup: 'O-',
+      phone: '+91 94486 78904',
+      email: 'parent.wright@example.com',
+      address: '15 Anna Nagar 2nd Avenue, Chennai, Tamil Nadu 600040',
+      emergencyContact: 'James Wright (Father) - +91 94486 78905',
+      doctor: 'Dr. Wen Zhao',
+      doctorId: 'DR-2314',
+      department: 'Pediatrics',
+      condition: 'Pediatric Asthma',
+      admissionDate: '2026-04-03',
+      status: 'Active'
+    },
+    {
+      mrn: 'MRN-10497',
+      patientId: 'MRN-10497',
+      name: 'Marcus Sterling',
+      age: 51,
+      gender: 'Male',
+      bloodGroup: 'A-',
+      phone: '+91 96117 89015',
+      email: 'm.sterling@example.com',
+      address: '77 Poorvi Marg, Vasant Vihar, New Delhi 110057',
+      emergencyContact: 'Claire Sterling (Daughter) - +91 96117 89016',
+      doctor: 'Dr. Meera Iyer',
+      doctorId: 'DR-2308',
+      department: 'Neurology',
+      condition: 'Peripheral Neuropathy',
+      admissionDate: '2026-03-22',
+      status: 'Discharged'
+    }
   ];
 
   const SEED_APPOINTMENTS_DATA = [
-    { id: 'APT-801', mrn: 'MRN-10492', patientId: 'MRN-10492', patientName: 'Eleanor Vance', doctorId: 'DR-2291', doctorName: 'Dr. Aisha Rao', dept: 'Cardiology', time: '09:30 AM', date: '2026-10-03', type: 'Follow-up', status: 'Checked-In' },
-    { id: 'APT-802', mrn: 'MRN-10493', patientId: 'MRN-10493', patientName: 'David Chen', doctorId: 'DR-2308', doctorName: 'Dr. Meera Iyer', dept: 'Neurology', time: '10:15 AM', date: '2026-10-03', type: 'Consultation', status: 'Scheduled' },
-    { id: 'APT-803', mrn: 'MRN-10494', patientId: 'MRN-10494', patientName: 'Amara Okafor', doctorId: 'DR-2291', doctorName: 'Dr. Aisha Rao', dept: 'Cardiology', time: '11:00 AM', date: '2026-10-03', type: 'Echocardiogram Review', status: 'Scheduled' },
-    { id: 'APT-804', mrn: 'MRN-10496', patientId: 'MRN-10496', patientName: 'Hannah Wright', doctorId: 'DR-2314', doctorName: 'Dr. Wen Zhao', dept: 'Pediatrics', time: '02:00 PM', date: '2026-10-03', type: 'Routine Checkup', status: 'Scheduled' },
-    { id: 'APT-805', mrn: 'MRN-10495', patientId: 'MRN-10495', patientName: 'Lucas Rossi', doctorId: 'DR-2291', doctorName: 'Dr. Aisha Rao', dept: 'Cardiology', time: '03:30 PM', date: '2026-10-03', type: 'ECG Analysis', status: 'Completed' }
+    {
+      id: 'APT-801',
+      mrn: 'MRN-10492',
+      patientId: 'MRN-10492',
+      patientName: 'Eleanor Vance',
+      doctorId: 'DR-2291',
+      doctorName: 'Dr. Aisha Rao',
+      dept: 'Cardiology',
+      time: '09:30 AM',
+      date: '2026-10-03',
+      type: 'Follow-up',
+      status: 'Checked-In'
+    },
+    {
+      id: 'APT-802',
+      mrn: 'MRN-10493',
+      patientId: 'MRN-10493',
+      patientName: 'David Chen',
+      doctorId: 'DR-2308',
+      doctorName: 'Dr. Meera Iyer',
+      dept: 'Neurology',
+      time: '10:15 AM',
+      date: '2026-10-03',
+      type: 'Consultation',
+      status: 'Scheduled'
+    },
+    {
+      id: 'APT-803',
+      mrn: 'MRN-10494',
+      patientId: 'MRN-10494',
+      patientName: 'Amara Okafor',
+      doctorId: 'DR-2291',
+      doctorName: 'Dr. Aisha Rao',
+      dept: 'Cardiology',
+      time: '11:00 AM',
+      date: '2026-10-03',
+      type: 'Echocardiogram Review',
+      status: 'Scheduled'
+    },
+    {
+      id: 'APT-804',
+      mrn: 'MRN-10496',
+      patientId: 'MRN-10496',
+      patientName: 'Hannah Wright',
+      doctorId: 'DR-2314',
+      doctorName: 'Dr. Wen Zhao',
+      dept: 'Pediatrics',
+      time: '02:00 PM',
+      date: '2026-10-03',
+      type: 'Routine Checkup',
+      status: 'Scheduled'
+    },
+    {
+      id: 'APT-805',
+      mrn: 'MRN-10495',
+      patientId: 'MRN-10495',
+      patientName: 'Lucas Rossi',
+      doctorId: 'DR-2291',
+      doctorName: 'Dr. Aisha Rao',
+      dept: 'Cardiology',
+      time: '03:30 PM',
+      date: '2026-10-03',
+      type: 'ECG Analysis',
+      status: 'Completed'
+    }
   ];
 
   const SEED_DEPARTMENTS_DATA = [
-    { id: 'DEP-CARD', name: 'Cardiology', code: 'CARD', head: 'Dr. Aisha Rao', wardCount: 4, staffCount: 14, capacity: 45, occupied: 38 },
-    { id: 'DEP-NEUR', name: 'Neurology', code: 'NEUR', head: 'Dr. Meera Iyer', wardCount: 3, staffCount: 11, capacity: 30, occupied: 22 },
-    { id: 'DEP-PEDI', name: 'Pediatrics', code: 'PEDI', head: 'Dr. Wen Zhao', wardCount: 3, staffCount: 9, capacity: 25, occupied: 19 },
-    { id: 'DEP-PATH', name: 'Pathology & Lab', code: 'PATH', head: 'Priya Menon', wardCount: 2, staffCount: 8, capacity: 20, occupied: 11 },
-    { id: 'DEP-RADI', name: 'Radiology', code: 'RADI', head: 'Carlos Mendez', wardCount: 2, staffCount: 6, capacity: 15, occupied: 8 },
+    {
+      id: 'DEP-CARD',
+      name: 'Cardiology',
+      code: 'CARD',
+      head: 'Dr. Aisha Rao',
+      wardCount: 4,
+      staffCount: 14,
+      capacity: 45,
+      occupied: 38
+    },
+    {
+      id: 'DEP-NEUR',
+      name: 'Neurology',
+      code: 'NEUR',
+      head: 'Dr. Meera Iyer',
+      wardCount: 3,
+      staffCount: 11,
+      capacity: 30,
+      occupied: 22
+    },
+    {
+      id: 'DEP-PEDI',
+      name: 'Pediatrics',
+      code: 'PEDI',
+      head: 'Dr. Wen Zhao',
+      wardCount: 3,
+      staffCount: 9,
+      capacity: 25,
+      occupied: 19
+    },
+    {
+      id: 'DEP-PATH',
+      name: 'Pathology & Lab',
+      code: 'PATH',
+      head: 'Priya Menon',
+      wardCount: 2,
+      staffCount: 8,
+      capacity: 20,
+      occupied: 11
+    },
+    {
+      id: 'DEP-RADI',
+      name: 'Radiology',
+      code: 'RADI',
+      head: 'Carlos Mendez',
+      wardCount: 2,
+      staffCount: 6,
+      capacity: 15,
+      occupied: 8
+    }
   ];
 
   const SEED_PRESCRIPTIONS_DATA = [
-    { id: 'RX-501', mrn: 'MRN-10492', patientId: 'MRN-10492', patientName: 'Eleanor Vance', medication: 'Lisinopril 20mg', dosage: '20mg', frequency: 'Once daily PO', duration: '30 days', doctor: 'Dr. Aisha Rao', date: '2026-10-02', status: 'Active', notes: 'Take every morning with a full glass of water. Monitor blood pressure weekly.' },
-    { id: 'RX-502', mrn: 'MRN-10492', patientId: 'MRN-10492', patientName: 'Eleanor Vance', medication: 'Amlodipine 5mg', dosage: '5mg', frequency: 'Once daily PO', duration: '30 days', doctor: 'Dr. Aisha Rao', date: '2026-10-02', status: 'Active', notes: 'Evening dose after dinner. Report any peripheral ankle edema.' },
-    { id: 'RX-503', mrn: 'MRN-10493', patientId: 'MRN-10493', patientName: 'David Chen', medication: 'Sumatriptan 50mg', dosage: '50mg', frequency: 'PRN at onset', duration: '14 days', doctor: 'Dr. Meera Iyer', date: '2026-10-01', status: 'Active', notes: 'Take at first sign of migraine aura. Maximum 2 doses (100mg) in 24 hours.' },
-    { id: 'RX-504', mrn: 'MRN-10494', patientId: 'MRN-10494', patientName: 'Amara Okafor', medication: 'Metoprolol Tartrate 25mg', dosage: '25mg', frequency: 'Twice daily', duration: '60 days', doctor: 'Dr. Aisha Rao', date: '2026-10-03', status: 'Active', notes: 'Take with or immediately after a meal. Do not discontinue abruptly.' },
-    { id: 'RX-505', mrn: 'MRN-10495', patientId: 'MRN-10495', patientName: 'Lucas Rossi', medication: 'Atorvastatin 40mg', dosage: '40mg', frequency: 'Once daily (Night)', duration: '90 days', doctor: 'Dr. Aisha Rao', date: '2026-09-28', status: 'Active', notes: 'Take at bedtime. Fasting lipid panel repeat scheduled for 6 weeks.' },
-    { id: 'RX-506', mrn: 'MRN-10496', patientId: 'MRN-10496', patientName: 'Hannah Wright', medication: 'Albuterol HFA Inhaler 90mcg', dosage: '2 puffs', frequency: 'Q4-6H PRN', duration: '30 days', doctor: 'Dr. Wen Zhao', date: '2026-10-01', status: 'Active', notes: 'Use with spacer device for pediatric administration. Rinse mouth after use.' },
-    { id: 'RX-507', mrn: 'MRN-10497', patientId: 'MRN-10497', patientName: 'Marcus Sterling', medication: 'Gabapentin 300mg', dosage: '300mg', frequency: 'TID (3x daily)', duration: '14 days', doctor: 'Dr. Meera Iyer', date: '2026-09-20', status: 'Completed', notes: 'Post-discharge neuropathic pain management. Successfully completed.' }
+    {
+      id: 'RX-501',
+      mrn: 'MRN-10492',
+      patientId: 'MRN-10492',
+      patientName: 'Eleanor Vance',
+      medication: 'Lisinopril 20mg',
+      dosage: '20mg',
+      frequency: 'Once daily PO',
+      duration: '30 days',
+      doctor: 'Dr. Aisha Rao',
+      date: '2026-10-02',
+      status: 'Active',
+      notes: 'Take every morning with a full glass of water. Monitor blood pressure weekly.'
+    },
+    {
+      id: 'RX-502',
+      mrn: 'MRN-10492',
+      patientId: 'MRN-10492',
+      patientName: 'Eleanor Vance',
+      medication: 'Amlodipine 5mg',
+      dosage: '5mg',
+      frequency: 'Once daily PO',
+      duration: '30 days',
+      doctor: 'Dr. Aisha Rao',
+      date: '2026-10-02',
+      status: 'Active',
+      notes: 'Evening dose after dinner. Report any peripheral ankle edema.'
+    },
+    {
+      id: 'RX-503',
+      mrn: 'MRN-10493',
+      patientId: 'MRN-10493',
+      patientName: 'David Chen',
+      medication: 'Sumatriptan 50mg',
+      dosage: '50mg',
+      frequency: 'PRN at onset',
+      duration: '14 days',
+      doctor: 'Dr. Meera Iyer',
+      date: '2026-10-01',
+      status: 'Active',
+      notes: 'Take at first sign of migraine aura. Maximum 2 doses (100mg) in 24 hours.'
+    },
+    {
+      id: 'RX-504',
+      mrn: 'MRN-10494',
+      patientId: 'MRN-10494',
+      patientName: 'Amara Okafor',
+      medication: 'Metoprolol Tartrate 25mg',
+      dosage: '25mg',
+      frequency: 'Twice daily',
+      duration: '60 days',
+      doctor: 'Dr. Aisha Rao',
+      date: '2026-10-03',
+      status: 'Active',
+      notes: 'Take with or immediately after a meal. Do not discontinue abruptly.'
+    },
+    {
+      id: 'RX-505',
+      mrn: 'MRN-10495',
+      patientId: 'MRN-10495',
+      patientName: 'Lucas Rossi',
+      medication: 'Atorvastatin 40mg',
+      dosage: '40mg',
+      frequency: 'Once daily (Night)',
+      duration: '90 days',
+      doctor: 'Dr. Aisha Rao',
+      date: '2026-09-28',
+      status: 'Active',
+      notes: 'Take at bedtime. Fasting lipid panel repeat scheduled for 6 weeks.'
+    },
+    {
+      id: 'RX-506',
+      mrn: 'MRN-10496',
+      patientId: 'MRN-10496',
+      patientName: 'Hannah Wright',
+      medication: 'Albuterol HFA Inhaler 90mcg',
+      dosage: '2 puffs',
+      frequency: 'Q4-6H PRN',
+      duration: '30 days',
+      doctor: 'Dr. Wen Zhao',
+      date: '2026-10-01',
+      status: 'Active',
+      notes: 'Use with spacer device for pediatric administration. Rinse mouth after use.'
+    },
+    {
+      id: 'RX-507',
+      mrn: 'MRN-10497',
+      patientId: 'MRN-10497',
+      patientName: 'Marcus Sterling',
+      medication: 'Gabapentin 300mg',
+      dosage: '300mg',
+      frequency: 'TID (3x daily)',
+      duration: '14 days',
+      doctor: 'Dr. Meera Iyer',
+      date: '2026-09-20',
+      status: 'Completed',
+      notes: 'Post-discharge neuropathic pain management. Successfully completed.'
+    }
   ];
 
   const SEED_DIAGNOSES_DATA = [
-    { id: 'DIA-301', mrn: 'MRN-10492', patientId: 'MRN-10492', patientName: 'Eleanor Vance', icdCode: 'I10', condition: 'Essential (Primary) Hypertension', category: 'Cardiovascular', severity: 'Moderate', date: '2026-03-28', doctor: 'Dr. Aisha Rao', notes: 'Resting BP consistently > 146/94 mmHg. Initiated combination ACE inhibitor and CCB therapy. Low sodium dietary guidance provided.' },
-    { id: 'DIA-302', mrn: 'MRN-10493', patientId: 'MRN-10493', patientName: 'David Chen', icdCode: 'G43.909', condition: 'Migraine, unspecified, intractable', category: 'Neurological', severity: 'Moderate', date: '2026-04-01', doctor: 'Dr. Meera Iyer', notes: 'Severe unilateral throbbing headache with photophobia and nausea lasting 12-18 hours. Triptan prescribed.' },
-    { id: 'DIA-303', mrn: 'MRN-10494', patientId: 'MRN-10494', patientName: 'Amara Okafor', icdCode: 'I34.1', condition: 'Mitral Valve Prolapse without Regurgitation', category: 'Cardiovascular', severity: 'Mild', date: '2026-04-02', doctor: 'Dr. Aisha Rao', notes: 'Auscultation revealed characteristic midsystolic click. 2D echocardiography shows minor posterior leaflet displacement with normal LV function.' },
-    { id: 'DIA-304', mrn: 'MRN-10495', patientId: 'MRN-10495', patientName: 'Lucas Rossi', icdCode: 'I25.10', condition: 'Atherosclerotic Heart Disease', category: 'Cardiovascular', severity: 'Severe', date: '2026-03-15', doctor: 'Dr. Aisha Rao', notes: 'Documented coronary artery disease with exertional angina pectoris. High-potency statin and antiplatelet regimen active.' },
-    { id: 'DIA-305', mrn: 'MRN-10496', patientId: 'MRN-10496', patientName: 'Hannah Wright', icdCode: 'J45.909', condition: 'Unspecified Pediatric Asthma', category: 'Respiratory', severity: 'Mild', date: '2026-04-03', doctor: 'Dr. Wen Zhao', notes: 'Intermittent nocturnal cough and wheezing following viral upper respiratory tract infection. Rescue bronchodilator supplied.' }
+    {
+      id: 'DIA-301',
+      mrn: 'MRN-10492',
+      patientId: 'MRN-10492',
+      patientName: 'Eleanor Vance',
+      icdCode: 'I10',
+      condition: 'Essential (Primary) Hypertension',
+      category: 'Cardiovascular',
+      severity: 'Moderate',
+      date: '2026-03-28',
+      doctor: 'Dr. Aisha Rao',
+      notes:
+        'Resting BP consistently > 146/94 mmHg. Initiated combination ACE inhibitor and CCB therapy. Low sodium dietary guidance provided.'
+    },
+    {
+      id: 'DIA-302',
+      mrn: 'MRN-10493',
+      patientId: 'MRN-10493',
+      patientName: 'David Chen',
+      icdCode: 'G43.909',
+      condition: 'Migraine, unspecified, intractable',
+      category: 'Neurological',
+      severity: 'Moderate',
+      date: '2026-04-01',
+      doctor: 'Dr. Meera Iyer',
+      notes:
+        'Severe unilateral throbbing headache with photophobia and nausea lasting 12-18 hours. Triptan prescribed.'
+    },
+    {
+      id: 'DIA-303',
+      mrn: 'MRN-10494',
+      patientId: 'MRN-10494',
+      patientName: 'Amara Okafor',
+      icdCode: 'I34.1',
+      condition: 'Mitral Valve Prolapse without Regurgitation',
+      category: 'Cardiovascular',
+      severity: 'Mild',
+      date: '2026-04-02',
+      doctor: 'Dr. Aisha Rao',
+      notes:
+        'Auscultation revealed characteristic midsystolic click. 2D echocardiography shows minor posterior leaflet displacement with normal LV function.'
+    },
+    {
+      id: 'DIA-304',
+      mrn: 'MRN-10495',
+      patientId: 'MRN-10495',
+      patientName: 'Lucas Rossi',
+      icdCode: 'I25.10',
+      condition: 'Atherosclerotic Heart Disease',
+      category: 'Cardiovascular',
+      severity: 'Severe',
+      date: '2026-03-15',
+      doctor: 'Dr. Aisha Rao',
+      notes:
+        'Documented coronary artery disease with exertional angina pectoris. High-potency statin and antiplatelet regimen active.'
+    },
+    {
+      id: 'DIA-305',
+      mrn: 'MRN-10496',
+      patientId: 'MRN-10496',
+      patientName: 'Hannah Wright',
+      icdCode: 'J45.909',
+      condition: 'Unspecified Pediatric Asthma',
+      category: 'Respiratory',
+      severity: 'Mild',
+      date: '2026-04-03',
+      doctor: 'Dr. Wen Zhao',
+      notes:
+        'Intermittent nocturnal cough and wheezing following viral upper respiratory tract infection. Rescue bronchodilator supplied.'
+    }
   ];
 
   const SEED_LAB_REQUESTS_DATA = [
-    { id: 'LAB-701', mrn: 'MRN-10492', patientId: 'MRN-10492', patientName: 'Eleanor Vance', testName: 'Comprehensive Metabolic Panel (CMP) + Serum K+', urgency: 'Urgent', date: '2026-10-03', doctor: 'Dr. Aisha Rao', status: 'In Analysis', department: 'Pathology & Lab', specimen: 'Venous Blood', notes: 'Baseline electrolytes and renal function evaluation for ACE inhibitor monitoring.' },
-    { id: 'LAB-702', mrn: 'MRN-10493', patientId: 'MRN-10493', patientName: 'David Chen', testName: 'Brain MRI with Contrast & Neuro Panel', urgency: 'Routine', date: '2026-10-02', doctor: 'Dr. Meera Iyer', status: 'Sample Collected', department: 'Radiology', specimen: 'Imaging', notes: 'Rule out secondary intracranial mass lesions or vascular abnormalities.' },
-    { id: 'LAB-703', mrn: 'MRN-10494', patientId: 'MRN-10494', patientName: 'Amara Okafor', testName: 'Transthoracic Echocardiogram (TTE)', urgency: 'Urgent', date: '2026-10-03', doctor: 'Dr. Aisha Rao', status: 'Completed', department: 'Cardiology Lab', specimen: 'Ultrasound', notes: 'Assess leaflet prolapse and trace mitral regurgitant volume. EF confirmed 62%.' },
-    { id: 'LAB-704', mrn: 'MRN-10495', patientId: 'MRN-10495', patientName: 'Lucas Rossi', testName: 'High-Sensitivity Cardiac Troponin I + Fasting Lipids', urgency: 'STAT', date: '2026-10-03', doctor: 'Dr. Aisha Rao', status: 'Completed', department: 'Pathology & Lab', specimen: 'Serum Blood', notes: 'Negative for acute myocardial injury. Troponin <0.01 ng/mL. LDL cholesterol 134 mg/dL.' },
-    { id: 'LAB-705', mrn: 'MRN-10496', patientId: 'MRN-10496', patientName: 'Hannah Wright', testName: 'Pediatric Inhalant Allergy Screen & Spirometry', urgency: 'Routine', date: '2026-10-02', doctor: 'Dr. Wen Zhao', status: 'Ordered', department: 'Pathology & Lab', specimen: 'Venous Blood', notes: 'Identify environmental aeroallergens triggers for recurring cough.' }
+    {
+      id: 'LAB-701',
+      mrn: 'MRN-10492',
+      patientId: 'MRN-10492',
+      patientName: 'Eleanor Vance',
+      testName: 'Comprehensive Metabolic Panel (CMP) + Serum K+',
+      urgency: 'Urgent',
+      date: '2026-10-03',
+      doctor: 'Dr. Aisha Rao',
+      status: 'In Analysis',
+      department: 'Pathology & Lab',
+      specimen: 'Venous Blood',
+      notes: 'Baseline electrolytes and renal function evaluation for ACE inhibitor monitoring.'
+    },
+    {
+      id: 'LAB-702',
+      mrn: 'MRN-10493',
+      patientId: 'MRN-10493',
+      patientName: 'David Chen',
+      testName: 'Brain MRI with Contrast & Neuro Panel',
+      urgency: 'Routine',
+      date: '2026-10-02',
+      doctor: 'Dr. Meera Iyer',
+      status: 'Sample Collected',
+      department: 'Radiology',
+      specimen: 'Imaging',
+      notes: 'Rule out secondary intracranial mass lesions or vascular abnormalities.'
+    },
+    {
+      id: 'LAB-703',
+      mrn: 'MRN-10494',
+      patientId: 'MRN-10494',
+      patientName: 'Amara Okafor',
+      testName: 'Transthoracic Echocardiogram (TTE)',
+      urgency: 'Urgent',
+      date: '2026-10-03',
+      doctor: 'Dr. Aisha Rao',
+      status: 'Completed',
+      department: 'Cardiology Lab',
+      specimen: 'Ultrasound',
+      notes: 'Assess leaflet prolapse and trace mitral regurgitant volume. EF confirmed 62%.'
+    },
+    {
+      id: 'LAB-704',
+      mrn: 'MRN-10495',
+      patientId: 'MRN-10495',
+      patientName: 'Lucas Rossi',
+      testName: 'High-Sensitivity Cardiac Troponin I + Fasting Lipids',
+      urgency: 'STAT',
+      date: '2026-10-03',
+      doctor: 'Dr. Aisha Rao',
+      status: 'Completed',
+      department: 'Pathology & Lab',
+      specimen: 'Serum Blood',
+      notes: 'Negative for acute myocardial injury. Troponin <0.01 ng/mL. LDL cholesterol 134 mg/dL.'
+    },
+    {
+      id: 'LAB-705',
+      mrn: 'MRN-10496',
+      patientId: 'MRN-10496',
+      patientName: 'Hannah Wright',
+      testName: 'Pediatric Inhalant Allergy Screen & Spirometry',
+      urgency: 'Routine',
+      date: '2026-10-02',
+      doctor: 'Dr. Wen Zhao',
+      status: 'Ordered',
+      department: 'Pathology & Lab',
+      specimen: 'Venous Blood',
+      notes: 'Identify environmental aeroallergens triggers for recurring cough.'
+    }
   ];
 
   const SEED_REPORTS_DATA = [
-    { id: 'REP-901', mrn: 'MRN-10492', patientId: 'MRN-10492', patientName: 'Eleanor Vance', title: 'Cardiology Outpatient Follow-up & BP Assessment', type: 'Cardiology ECG', doctor: 'Dr. Aisha Rao', date: '2026-10-03', status: 'Finalized', findings: '12-lead electrocardiogram demonstrates sinus rhythm at 72 bpm without ischemic ST-T abnormalities. Blood pressure is well-controlled at 128/82 mmHg under dual ACEI/CCB therapy.', plan: 'Continue Lisinopril 20mg daily and Amlodipine 5mg daily. Repeat basic metabolic panel in 6 months.' },
-    { id: 'REP-902', mrn: 'MRN-10493', patientId: 'MRN-10493', patientName: 'David Chen', title: 'Neurology Consultation & Migraine Workup', type: 'Neurology Consultation', doctor: 'Dr. Meera Iyer', date: '2026-10-02', status: 'Approved', findings: 'Cranial nerve exam intact. No focal sensory or motor deficits. MRI brain shows no acute intracranial pathology or structural abnormality.', plan: 'Maintain sumatriptan 50mg PRN for acute attacks. Patient provided with headache diary.' },
-    { id: 'REP-903', mrn: 'MRN-10494', patientId: 'MRN-10494', patientName: 'Amara Okafor', title: 'Echocardiography Report: Mitral Valve Analysis', type: 'Cardiology ECG', doctor: 'Dr. Aisha Rao', date: '2026-10-03', status: 'Finalized', findings: 'Normal left ventricular chamber size and systolic function with LVEF 62%. Posterior mitral leaflet mild systolic prolapse without significant regurgitant jet.', plan: 'Reassurance provided. Low-dose beta-blocker prescribed for symptomatic palpitation relief.' },
-    { id: 'REP-904', mrn: 'MRN-10495', patientId: 'MRN-10495', patientName: 'Lucas Rossi', title: 'Cardiac Biomarker & Lipid Profile Panel', type: 'Pathology Lab Analysis', doctor: 'Dr. Aisha Rao', date: '2026-10-03', status: 'Finalized', findings: 'Serial hs-cTnI is non-elevated (<0.01 ng/mL). Fasting total cholesterol: 218 mg/dL, HDL: 44 mg/dL, LDL: 134 mg/dL, Triglycerides: 198 mg/dL.', plan: 'Atorvastatin dosage increased to 40mg nightly. Recheck lipid panel in 8 weeks.' }
+    {
+      id: 'REP-901',
+      mrn: 'MRN-10492',
+      patientId: 'MRN-10492',
+      patientName: 'Eleanor Vance',
+      title: 'Cardiology Outpatient Follow-up & BP Assessment',
+      type: 'Cardiology ECG',
+      doctor: 'Dr. Aisha Rao',
+      date: '2026-10-03',
+      status: 'Finalized',
+      findings:
+        '12-lead electrocardiogram demonstrates sinus rhythm at 72 bpm without ischemic ST-T abnormalities. Blood pressure is well-controlled at 128/82 mmHg under dual ACEI/CCB therapy.',
+      plan: 'Continue Lisinopril 20mg daily and Amlodipine 5mg daily. Repeat basic metabolic panel in 6 months.'
+    },
+    {
+      id: 'REP-902',
+      mrn: 'MRN-10493',
+      patientId: 'MRN-10493',
+      patientName: 'David Chen',
+      title: 'Neurology Consultation & Migraine Workup',
+      type: 'Neurology Consultation',
+      doctor: 'Dr. Meera Iyer',
+      date: '2026-10-02',
+      status: 'Approved',
+      findings:
+        'Cranial nerve exam intact. No focal sensory or motor deficits. MRI brain shows no acute intracranial pathology or structural abnormality.',
+      plan: 'Maintain sumatriptan 50mg PRN for acute attacks. Patient provided with headache diary.'
+    },
+    {
+      id: 'REP-903',
+      mrn: 'MRN-10494',
+      patientId: 'MRN-10494',
+      patientName: 'Amara Okafor',
+      title: 'Echocardiography Report: Mitral Valve Analysis',
+      type: 'Cardiology ECG',
+      doctor: 'Dr. Aisha Rao',
+      date: '2026-10-03',
+      status: 'Finalized',
+      findings:
+        'Normal left ventricular chamber size and systolic function with LVEF 62%. Posterior mitral leaflet mild systolic prolapse without significant regurgitant jet.',
+      plan: 'Reassurance provided. Low-dose beta-blocker prescribed for symptomatic palpitation relief.'
+    },
+    {
+      id: 'REP-904',
+      mrn: 'MRN-10495',
+      patientId: 'MRN-10495',
+      patientName: 'Lucas Rossi',
+      title: 'Cardiac Biomarker & Lipid Profile Panel',
+      type: 'Pathology Lab Analysis',
+      doctor: 'Dr. Aisha Rao',
+      date: '2026-10-03',
+      status: 'Finalized',
+      findings:
+        'Serial hs-cTnI is non-elevated (<0.01 ng/mL). Fasting total cholesterol: 218 mg/dL, HDL: 44 mg/dL, LDL: 134 mg/dL, Triglycerides: 198 mg/dL.',
+      plan: 'Atorvastatin dosage increased to 40mg nightly. Recheck lipid panel in 8 weeks.'
+    }
   ];
 
   const ESH_Firebase = {
@@ -135,12 +637,12 @@
       lastChecked: null,
       errorMessage: null,
       activeUser: null,
-      sessionValidated: false,
+      sessionValidated: false
     },
 
     assertStaffAccess: async function (requiredRoles) {
       await this.ensureReady();
-      const current = (typeof getCurrentUser === 'function') ? getCurrentUser() : null;
+      const current = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
       const user = this.auth?.currentUser;
       if (!user) {
         throw new Error('Sign in with an approved staff account to access hospital records.');
@@ -171,14 +673,24 @@
       }
     },
 
+    withTimeout: function (promise, ms = 12000, errorMessage = 'Cloud Firestore request timed out.') {
+      return withPromiseTimeout(promise, ms, errorMessage);
+    },
+
     ensureReady: async function () {
       if (!this._initPromise) this._initPromise = this.init();
       await this._initPromise;
       if (this._authReadyPromise) {
-        await this._authReadyPromise;
+        await withPromiseTimeout(
+          this._authReadyPromise,
+          12000,
+          'Authentication session verification timed out. Refresh the page or sign in again.'
+        );
       }
       if (!this.auth || !this.db) {
-        throw new Error('Firebase is not connected. Start the app with npm start and confirm Firebase keys are set in .env.');
+        throw new Error(
+          'Firebase is not connected. Start the app with npm start and confirm Firebase keys are set in .env.'
+        );
       }
       return this.state;
     },
@@ -211,9 +723,23 @@
       if (this.auth) {
         let initialAuthResolved = false;
         let resolveAuthReady;
+        let authFallbackTimer;
+        const finishInitialAuth = (resolvedUser) => {
+          if (authFallbackTimer) {
+            clearTimeout(authFallbackTimer);
+            authFallbackTimer = null;
+          }
+          if (!initialAuthResolved) {
+            initialAuthResolved = true;
+            resolveAuthReady(resolvedUser);
+          }
+        };
         this._authReadyPromise = new Promise((resolve) => {
           resolveAuthReady = resolve;
         });
+        authFallbackTimer = setTimeout(() => {
+          finishInitialAuth(this.auth?.currentUser || null);
+        }, 10000);
 
         this.auth.onAuthStateChanged(async (user) => {
           this.state.activeUser = user;
@@ -221,32 +747,29 @@
             this.state.sessionValidated = false;
             this.state.connected = false;
             const page = (location.pathname.split('/').pop() || '').toLowerCase();
-            const isPublicAuthPage = page === '' || page === 'index.html' || page === 'patient-portal.html' || page === 'admin-register.html'
-              || !!document.getElementById('formStaffLogin') || !!document.getElementById('portalLoginForm') || !!document.getElementById('formAdminRegister');
+            const isPublicAuthPage =
+              page === '' ||
+              page === 'index.html' ||
+              page === 'patient-portal.html' ||
+              page === 'admin-register.html' ||
+              !!document.getElementById('formStaffLogin') ||
+              !!document.getElementById('portalLoginForm') ||
+              !!document.getElementById('formAdminRegister');
             if (!isPublicAuthPage && !this.authFlowInProgress && !this.signupInProgress) {
               sessionStorage.removeItem('hps-auth');
               sessionStorage.removeItem('hps-user');
               localStorage.removeItem('hps-auth');
               localStorage.removeItem('hps-user');
-              if (!initialAuthResolved) {
-                initialAuthResolved = true;
-                resolveAuthReady(null);
-              }
+              finishInitialAuth(null);
               location.replace('index.html');
               return;
             }
             window.dispatchEvent(new CustomEvent('esh-firebase-auth-changed', { detail: { user: null } }));
-            if (!initialAuthResolved) {
-              initialAuthResolved = true;
-              resolveAuthReady(null);
-            }
+            finishInitialAuth(null);
             return;
           }
           if (this.authFlowInProgress || this.signupInProgress) {
-            if (!initialAuthResolved) {
-              initialAuthResolved = true;
-              resolveAuthReady(user);
-            }
+            finishInitialAuth(user);
             return;
           }
           try {
@@ -255,10 +778,7 @@
             console.warn('[Auth] Background session check notice:', error.message || error);
             window.dispatchEvent(new CustomEvent('esh-firebase-auth-changed', { detail: { user } }));
           } finally {
-            if (!initialAuthResolved) {
-              initialAuthResolved = true;
-              resolveAuthReady(user);
-            }
+            finishInitialAuth(user);
           }
         });
       }
@@ -272,9 +792,10 @@
       try {
         const account = await trustedApiRequest('/api/auth/session', 'POST', {}, user);
         const currentToken = await user.getIdTokenResult(false);
-        const needsRefresh = !currentToken?.claims?.staff
-          || currentToken.claims.role !== account.role
-          || currentToken.claims.staffId !== account.staffId;
+        const needsRefresh =
+          !currentToken?.claims?.staff ||
+          currentToken.claims.role !== account.role ||
+          currentToken.claims.staffId !== account.staffId;
         if (needsRefresh) {
           await user.getIdToken(true);
         }
@@ -289,7 +810,8 @@
       } catch (err) {
         console.warn('[Auth] Validate session warning:', err.message);
         const message = String(err?.message || '');
-        const isAuthRejection = /not authorized|not active|awaiting|expired|disabled|verify your email|sign-in/i.test(message);
+        const isAuthRejection =
+          /not authorized|not active|awaiting|expired|disabled|verify your email|sign-in/i.test(message);
         if (isAuthRejection) {
           this.state.sessionValidated = false;
           this.state.connected = false;
@@ -299,7 +821,13 @@
           localStorage.removeItem('hps-user');
           await this.auth.signOut().catch(() => {});
           const page = (location.pathname.split('/').pop() || '').toLowerCase();
-          if (page !== '' && page !== 'index.html' && page !== 'patient-portal.html' && page !== 'admin-register.html' && !document.getElementById('formAdminRegister')) {
+          if (
+            page !== '' &&
+            page !== 'index.html' &&
+            page !== 'patient-portal.html' &&
+            page !== 'admin-register.html' &&
+            !document.getElementById('formAdminRegister')
+          ) {
             location.replace('index.html');
           }
         }
@@ -328,20 +856,21 @@
       try {
         const healthRef = this.db.collection('_system').doc('health_check');
 
-        await Promise.race([
-          healthRef.set({
-            timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-            clientTime: new Date().toISOString(),
-            status: 'online',
-            app: 'MedIndex-ESH'
-          }, { merge: true }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore connection timed out. Check Firestore rules in Firebase Console.')), 10000))
-        ]);
+        await withPromiseTimeout(
+          healthRef.set(
+            {
+              timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+              clientTime: new Date().toISOString(),
+              status: 'online',
+              app: 'MedIndex-ESH'
+            },
+            { merge: true }
+          ),
+          10000,
+          'Firestore connection timed out. Check Firestore rules in Firebase Console.'
+        );
 
-        const snap = await Promise.race([
-          healthRef.get(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Read timed out.')), 10000))
-        ]);
+        const snap = await withPromiseTimeout(healthRef.get(), 10000, 'Read timed out.');
         const latency = Math.round(performance.now() - t0);
 
         this.state.connected = snap.exists;
@@ -355,7 +884,8 @@
         this.state.connected = false;
         let cleanErr = err.message || 'Connection failed';
         if (cleanErr.includes('permission') || cleanErr.includes('insufficient permissions')) {
-          cleanErr = 'Firestore denied access. Deploy the secure rules from firestore.rules and verify this staff account is approved.';
+          cleanErr =
+            'Firestore denied access. Deploy the secure rules from firestore.rules and verify this staff account is approved.';
         }
         this.state.errorMessage = cleanErr;
         this.state.lastChecked = new Date();
@@ -448,7 +978,8 @@
       const cleanRole = (role || '').trim().toLowerCase();
       const cleanEmail = (email || '').trim().toLowerCase();
       if (cleanName.length < 2) throw new Error('Enter your full name.');
-      if (!['admin', 'doctor', 'receptionist', 'labtech'].includes(cleanRole)) throw new Error('Select a valid requested role.');
+      if (!['admin', 'doctor', 'receptionist', 'labtech'].includes(cleanRole))
+        throw new Error('Select a valid requested role.');
       if (!cleanEmail.includes('@')) throw new Error('Enter a valid email address.');
       validateStrongPassword(password);
 
@@ -458,21 +989,31 @@
       try {
         credential = await this.auth.createUserWithEmailAndPassword(cleanEmail, password);
         await credential.user.updateProfile({ displayName: cleanName });
-        result = Object.assign(result, await trustedApiRequest('/api/staff/signup', 'POST', { name: cleanName, requestedRole: cleanRole }, credential.user));
+        result = Object.assign(
+          result,
+          await trustedApiRequest(
+            '/api/staff/signup',
+            'POST',
+            { name: cleanName, requestedRole: cleanRole },
+            credential.user
+          )
+        );
         try {
           await credential.user.sendEmailVerification();
         } catch (verificationError) {
           result.verificationWarning = this.formatAuthError(verificationError);
         }
       } catch (err) {
-        const friendly = err.code ? this.formatAuthError(err) : (err.message || 'Registration failed.');
+        const friendly = err.code ? this.formatAuthError(err) : err.message || 'Registration failed.';
         if (!credential) throw new Error(friendly);
         try {
           await credential.user.delete();
         } catch (cleanupError) {
           console.error('[Staff Signup] Could not remove the incomplete Firebase account:', cleanupError);
           await this.auth.signOut();
-          throw new Error(`${friendly} The incomplete account could not be removed; contact the administrator before trying again.`);
+          throw new Error(
+            `${friendly} The incomplete account could not be removed; contact the administrator before trying again.`
+          );
         }
         throw new Error(friendly);
       } finally {
@@ -485,7 +1026,8 @@
     resendEmailVerification: async function (email, password) {
       await this.ensureReady();
       const cleanEmail = (email || '').trim().toLowerCase();
-      if (!cleanEmail.includes('@') || !password) throw new Error('Enter your staff email and password to resend verification.');
+      if (!cleanEmail.includes('@') || !password)
+        throw new Error('Enter your staff email and password to resend verification.');
       this.authFlowInProgress = true;
       try {
         const credential = await this.auth.signInWithEmailAndPassword(cleanEmail, password);
@@ -536,10 +1078,18 @@
       try {
         credential = await this.auth.createUserWithEmailAndPassword(cleanEmail, password);
         await credential.user.updateProfile({ displayName: cleanName });
-        result = Object.assign(result, await trustedApiRequest('/api/admin/register', 'POST', {
-          name: cleanName,
-          inviteToken: cleanToken
-        }, credential.user));
+        result = Object.assign(
+          result,
+          await trustedApiRequest(
+            '/api/admin/register',
+            'POST',
+            {
+              name: cleanName,
+              inviteToken: cleanToken
+            },
+            credential.user
+          )
+        );
 
         if (result.status === 'active') {
           await credential.user.getIdToken(true);
@@ -547,7 +1097,9 @@
           await credential.user.getIdToken(true);
           this.state.sessionValidated = true;
           this._recordSession(session, { persist: true });
-          window.dispatchEvent(new CustomEvent('esh-firebase-auth-changed', { detail: { user: credential.user } }));
+          window.dispatchEvent(
+            new CustomEvent('esh-firebase-auth-changed', { detail: { user: credential.user } })
+          );
           this.testConnection().catch(() => {});
           return result;
         }
@@ -558,7 +1110,7 @@
           result.verificationWarning = this.formatAuthError(verificationError);
         }
       } catch (err) {
-        const friendly = err.code ? this.formatAuthError(err) : (err.message || 'Admin registration failed.');
+        const friendly = err.code ? this.formatAuthError(err) : err.message || 'Admin registration failed.';
         if (!credential) throw new Error(friendly);
         try {
           await credential.user.delete();
@@ -595,10 +1147,7 @@
         });
       } finally {
         this.state.sessionValidated = false;
-        await Promise.race([
-          this.auth.signOut(),
-          new Promise((resolve) => setTimeout(resolve, 1200))
-        ]);
+        await Promise.race([this.auth.signOut(), new Promise((resolve) => setTimeout(resolve, 1200))]);
       }
     },
 
@@ -685,17 +1234,25 @@
       getAll: async function () {
         await ESH_Firebase.assertStaffAccess('admin');
         try {
-          const snap = await ESH_Firebase.db.collection('staff').get();
+          const snap = await withPromiseTimeout(
+            ESH_Firebase.db.collection('staff').get(),
+            12000,
+            'Loading staff directory from Firestore timed out.'
+          );
           const records = new Map();
-          snap.forEach(doc => {
+          snap.forEach((doc) => {
             const raw = withoutPassword(Object.assign({ _docId: doc.id }, doc.data()));
             raw.id = raw.id || raw.staffId || doc.id;
             raw.staffId = raw.staffId || raw.id;
-            const key = String(raw.email || raw.id || doc.id).trim().toLowerCase();
+            const key = String(raw.email || raw.id || doc.id)
+              .trim()
+              .toLowerCase();
             const current = records.get(key);
             if (!current || (raw.uid && doc.id === raw.uid)) records.set(key, raw);
           });
-          const list = Array.from(records.values()).filter(record => record.status !== 'pending' && record.status !== 'rejected');
+          const list = Array.from(records.values()).filter(
+            (record) => record.status !== 'pending' && record.status !== 'rejected'
+          );
           ESH_Firebase._markOnline();
           localStorage.setItem('hps-staff', JSON.stringify(list));
           return list;
@@ -730,7 +1287,8 @@
       delete: async function (id, recordHint) {
         await ESH_Firebase.assertStaffAccess('admin');
         const current = await this.getAll();
-        const existing = current.find(s => s.id === id || s.staffId === id || s._docId === id) || recordHint;
+        const existing =
+          current.find((s) => s.id === id || s.staffId === id || s._docId === id) || recordHint;
         if (!existing) throw new Error('Staff member was not found.');
 
         const resolvedId = existing.id || existing.staffId || existing._docId || id;
@@ -740,9 +1298,15 @@
           documentId: existing._docId || null,
           email: existing.email || ''
         });
-        const remaining = current.filter(s => s.id !== resolvedId && s.staffId !== resolvedId && s._docId !== existing._docId);
+        const remaining = current.filter(
+          (s) => s.id !== resolvedId && s.staffId !== resolvedId && s._docId !== existing._docId
+        );
         localStorage.setItem('hps-staff', JSON.stringify(remaining));
-        await ESH_Firebase.logAudit('DELETE_STAFF', 'Staff Directory', `Deleted staff account ${existing.name || resolvedId} (${resolvedId}).`).catch(() => {});
+        await ESH_Firebase.logAudit(
+          'DELETE_STAFF',
+          'Staff Directory',
+          `Deleted staff account ${existing.name || resolvedId} (${resolvedId}).`
+        ).catch(() => {});
         return true;
       }
     },
@@ -754,14 +1318,22 @@
       getAll: async function () {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'receptionist']);
         try {
-          const snap = await ESH_Firebase.db.collection('patients').get();
+          const snap = await withPromiseTimeout(
+            ESH_Firebase.db.collection('patients').get(),
+            12000,
+            'Loading patient directory from Firestore timed out.'
+          );
           const list = [];
-          snap.forEach(doc => {
+          snap.forEach((doc) => {
             const patient = Object.assign({ _docId: doc.id }, doc.data());
             delete patient.accessCode;
             list.push(patient);
           });
-          list.sort((a, b) => String(b.admissionDate || b.createdAt || '').localeCompare(String(a.admissionDate || a.createdAt || '')));
+          list.sort((a, b) =>
+            String(b.admissionDate || b.createdAt || '').localeCompare(
+              String(a.admissionDate || a.createdAt || '')
+            )
+          );
           ESH_Firebase._markOnline();
           localStorage.setItem('esh_patients_cache', JSON.stringify(list));
           return list;
@@ -790,7 +1362,12 @@
         try {
           await ESH_Firebase.db.collection('patients').doc(patient.mrn).set(patient);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('REGISTER_PATIENT', 'Patient Intake', `New patient registered: ${patient.name} (${patient.mrn}).`, patient.mrn);
+          await ESH_Firebase.logAudit(
+            'REGISTER_PATIENT',
+            'Patient Intake',
+            `New patient registered: ${patient.name} (${patient.mrn}).`,
+            patient.mrn
+          );
         } catch (e) {
           console.error('[Patients] Firestore save error:', e);
           throw e;
@@ -809,7 +1386,7 @@
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'receptionist']);
         if (!mrn) throw new Error('Patient MRN is required.');
         const patients = await this.getAll();
-        const index = patients.findIndex(patient => patient.mrn === mrn);
+        const index = patients.findIndex((patient) => patient.mrn === mrn);
         if (index === -1) throw new Error(`Patient ${mrn} was not found.`);
 
         const current = patients[index];
@@ -823,16 +1400,23 @@
         delete safeUpdates.portalInvitationExpiresAt;
 
         const docId = current._docId || mrn;
-        await ESH_Firebase.db.collection('patients').doc(docId).set(
-          Object.assign({}, safeUpdates, { accessCode: firebase.firestore.FieldValue.delete() }),
-          { merge: true }
-        );
+        await ESH_Firebase.db
+          .collection('patients')
+          .doc(docId)
+          .set(Object.assign({}, safeUpdates, { accessCode: firebase.firestore.FieldValue.delete() }), {
+            merge: true
+          });
         ESH_Firebase._markOnline();
 
         const updated = Object.assign({}, current, safeUpdates);
         patients[index] = updated;
         localStorage.setItem('esh_patients_cache', JSON.stringify(patients));
-        await ESH_Firebase.logAudit('UPDATE_PATIENT', 'Patient Directory', `Updated patient ${updated.name || mrn} (${mrn}).`, mrn);
+        await ESH_Firebase.logAudit(
+          'UPDATE_PATIENT',
+          'Patient Directory',
+          `Updated patient ${updated.name || mrn} (${mrn}).`,
+          mrn
+        );
         return updated;
       },
 
@@ -840,26 +1424,40 @@
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'receptionist']);
         if (!mrn) throw new Error('Patient MRN is required.');
         const patients = await this.getAll();
-        const patient = patients.find(item => item.mrn === mrn || item._docId === mrn);
+        const patient = patients.find((item) => item.mrn === mrn || item._docId === mrn);
         if (!patient) throw new Error(`Patient ${mrn} was not found.`);
 
-        await ESH_Firebase.db.collection('patients').doc(patient._docId || mrn).delete();
+        await ESH_Firebase.db
+          .collection('patients')
+          .doc(patient._docId || mrn)
+          .delete();
         ESH_Firebase._markOnline();
-        await ESH_Firebase.logAudit('DELETE_PATIENT', 'Patient Directory', `Deleted patient ${patient.name || mrn} (${patient.mrn || mrn}).`, patient.mrn || mrn);
-        localStorage.setItem('esh_patients_cache', JSON.stringify(patients.filter(item => item.mrn !== patient.mrn && item._docId !== patient._docId)));
+        await ESH_Firebase.logAudit(
+          'DELETE_PATIENT',
+          'Patient Directory',
+          `Deleted patient ${patient.name || mrn} (${patient.mrn || mrn}).`,
+          patient.mrn || mrn
+        );
+        localStorage.setItem(
+          'esh_patients_cache',
+          JSON.stringify(
+            patients.filter((item) => item.mrn !== patient.mrn && item._docId !== patient._docId)
+          )
+        );
       },
 
       search: async function (query) {
         const q = (query || '').toLowerCase().trim();
         const all = await this.getAll();
         if (!q) return all;
-        return all.filter(p =>
-          (p.name && p.name.toLowerCase().includes(q)) ||
-          (p.mrn && p.mrn.toLowerCase().includes(q)) ||
-          (p.phone && p.phone.includes(q)) ||
-          (p.doctor && p.doctor.toLowerCase().includes(q)) ||
-          (p.condition && p.condition.toLowerCase().includes(q)) ||
-          (p.department && p.department.toLowerCase().includes(q))
+        return all.filter(
+          (p) =>
+            (p.name && p.name.toLowerCase().includes(q)) ||
+            (p.mrn && p.mrn.toLowerCase().includes(q)) ||
+            (p.phone && p.phone.includes(q)) ||
+            (p.doctor && p.doctor.toLowerCase().includes(q)) ||
+            (p.condition && p.condition.toLowerCase().includes(q)) ||
+            (p.department && p.department.toLowerCase().includes(q))
         );
       }
     },
@@ -871,10 +1469,16 @@
       getAll: async function () {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'receptionist']);
         try {
-          const snap = await ESH_Firebase.db.collection('appointments').get();
+          const snap = await withPromiseTimeout(
+            ESH_Firebase.db.collection('appointments').get(),
+            12000,
+            'Loading appointments from Firestore timed out.'
+          );
           const list = [];
-          snap.forEach(doc => list.push(Object.assign({ _docId: doc.id }, doc.data())));
-          list.sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+          snap.forEach((doc) => list.push(Object.assign({ _docId: doc.id }, doc.data())));
+          list.sort((a, b) =>
+            String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))
+          );
           ESH_Firebase._markOnline();
           localStorage.setItem('esh_appointments_cache', JSON.stringify(list));
           return list;
@@ -892,7 +1496,12 @@
         try {
           await ESH_Firebase.db.collection('appointments').doc(apt.id).set(apt);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('CREATE_APPOINTMENT', 'Scheduling', `Appointment ${apt.id} booked for ${apt.patientName}.`, apt.mrn);
+          await ESH_Firebase.logAudit(
+            'CREATE_APPOINTMENT',
+            'Scheduling',
+            `Appointment ${apt.id} booked for ${apt.patientName}.`,
+            apt.mrn
+          );
         } catch (e) {
           console.error('[Appointments] Firestore save error:', e);
           throw e;
@@ -908,7 +1517,7 @@
         await ESH_Firebase.assertStaffAccess(['admin', 'receptionist']);
         if (!id || !status) throw new Error('Appointment ID and status are required.');
         const all = await this.getAll().catch(() => readArrayCache('esh_appointments_cache', []));
-        const target = all.find(apt => apt.id === id || apt._docId === id);
+        const target = all.find((apt) => apt.id === id || apt._docId === id);
         const docId = target?._docId || id;
 
         await ESH_Firebase.db.collection('appointments').doc(docId).update({ status });
@@ -926,13 +1535,18 @@
         await ESH_Firebase.assertStaffAccess(['admin', 'receptionist']);
         if (!id) throw new Error('Appointment ID is required.');
         const all = await this.getAll().catch(() => readArrayCache('esh_appointments_cache', []));
-        const target = all.find(apt => apt.id === id || apt._docId === id);
+        const target = all.find((apt) => apt.id === id || apt._docId === id);
         const docId = target?._docId || id;
 
         await ESH_Firebase.db.collection('appointments').doc(docId).delete();
         ESH_Firebase._markOnline();
-        await ESH_Firebase.logAudit('DELETE_APPOINTMENT', 'Scheduling', `Deleted appointment ${id}.`).catch(() => {});
-        localStorage.setItem('esh_appointments_cache', JSON.stringify(all.filter(apt => apt.id !== id && apt._docId !== docId)));
+        await ESH_Firebase.logAudit('DELETE_APPOINTMENT', 'Scheduling', `Deleted appointment ${id}.`).catch(
+          () => {}
+        );
+        localStorage.setItem(
+          'esh_appointments_cache',
+          JSON.stringify(all.filter((apt) => apt.id !== id && apt._docId !== docId))
+        );
         return true;
       }
     },
@@ -944,9 +1558,13 @@
       getAll: async function () {
         await ESH_Firebase.assertStaffAccess();
         try {
-          const snap = await ESH_Firebase.db.collection('departments').get();
+          const snap = await withPromiseTimeout(
+            ESH_Firebase.db.collection('departments').get(),
+            12000,
+            'Loading departments from Firestore timed out.'
+          );
           const list = [];
-          snap.forEach(doc => list.push(Object.assign({ _docId: doc.id }, doc.data())));
+          snap.forEach((doc) => list.push(Object.assign({ _docId: doc.id }, doc.data())));
           ESH_Firebase._markOnline();
           localStorage.setItem('esh_departments_cache', JSON.stringify(list));
           return list;
@@ -959,7 +1577,8 @@
       save: async function (dept) {
         await ESH_Firebase.assertStaffAccess('admin');
         if (!dept || !dept.name) throw new Error('Department name is required.');
-        const cleanCode = (dept.code || dept.name.slice(0, 4)).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'DEPT';
+        const cleanCode =
+          (dept.code || dept.name.slice(0, 4)).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'DEPT';
         const id = dept.id || `DEP-${cleanCode}`;
         const record = {
           id,
@@ -973,7 +1592,11 @@
         };
         await ESH_Firebase.db.collection('departments').doc(id).set(record, { merge: true });
         ESH_Firebase._markOnline();
-        await ESH_Firebase.logAudit('SAVE_DEPARTMENT', 'Departments', `Saved department ${record.name} (${id}).`).catch(() => {});
+        await ESH_Firebase.logAudit(
+          'SAVE_DEPARTMENT',
+          'Departments',
+          `Saved department ${record.name} (${id}).`
+        ).catch(() => {});
         return Object.assign({ _docId: id }, record);
       },
 
@@ -982,7 +1605,9 @@
         if (!id) throw new Error('Department ID is required.');
         await ESH_Firebase.db.collection('departments').doc(id).delete();
         ESH_Firebase._markOnline();
-        await ESH_Firebase.logAudit('DELETE_DEPARTMENT', 'Departments', `Deleted department ${id}.`).catch(() => {});
+        await ESH_Firebase.logAudit('DELETE_DEPARTMENT', 'Departments', `Deleted department ${id}.`).catch(
+          () => {}
+        );
         return true;
       }
     },
@@ -994,10 +1619,16 @@
       getAll: async function () {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         try {
-          const snap = await ESH_Firebase.db.collection('prescriptions').get();
+          const snap = await withPromiseTimeout(
+            ESH_Firebase.db.collection('prescriptions').get(),
+            12000,
+            'Loading prescriptions from Firestore timed out.'
+          );
           const list = [];
-          snap.forEach(doc => list.push(Object.assign({ _docId: doc.id }, doc.data())));
-          list.sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+          snap.forEach((doc) => list.push(Object.assign({ _docId: doc.id }, doc.data())));
+          list.sort((a, b) =>
+            String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))
+          );
           ESH_Firebase._markOnline();
           localStorage.setItem('esh_prescriptions_cache', JSON.stringify(list));
           return list;
@@ -1019,7 +1650,12 @@
         try {
           await ESH_Firebase.db.collection('prescriptions').doc(rx.id).set(rx);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('CREATE_PRESCRIPTION', 'Prescriptions', `Issued ${rx.medication} for ${rx.patientName} (${rx.id})`, rx.mrn);
+          await ESH_Firebase.logAudit(
+            'CREATE_PRESCRIPTION',
+            'Prescriptions',
+            `Issued ${rx.medication} for ${rx.patientName} (${rx.id})`,
+            rx.mrn
+          );
         } catch (e) {
           console.error('[Prescriptions] Firestore save error:', e);
           throw e;
@@ -1036,14 +1672,18 @@
         try {
           await ESH_Firebase.db.collection('prescriptions').doc(id).update({ status: 'Discontinued' });
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('DISCONTINUE_PRESCRIPTION', 'Prescriptions', `Discontinued prescription ${id}`);
+          await ESH_Firebase.logAudit(
+            'DISCONTINUE_PRESCRIPTION',
+            'Prescriptions',
+            `Discontinued prescription ${id}`
+          );
         } catch (e) {
           console.error('[Prescriptions] Firestore update error:', e);
           throw e;
         }
 
         const all = readArrayCache('esh_prescriptions_cache', []);
-        const item = all.find(r => r.id === id);
+        const item = all.find((r) => r.id === id);
         if (item) {
           item.status = 'Discontinued';
           localStorage.setItem('esh_prescriptions_cache', JSON.stringify(all));
@@ -1056,9 +1696,16 @@
         if (!id) throw new Error('Prescription ID is required.');
         await ESH_Firebase.db.collection('prescriptions').doc(id).delete();
         ESH_Firebase._markOnline();
-        await ESH_Firebase.logAudit('DELETE_PRESCRIPTION', 'Prescriptions', `Deleted prescription ${id}.`).catch(() => {});
+        await ESH_Firebase.logAudit(
+          'DELETE_PRESCRIPTION',
+          'Prescriptions',
+          `Deleted prescription ${id}.`
+        ).catch(() => {});
         const all = readArrayCache('esh_prescriptions_cache', []);
-        localStorage.setItem('esh_prescriptions_cache', JSON.stringify(all.filter(r => r.id !== id && r._docId !== id)));
+        localStorage.setItem(
+          'esh_prescriptions_cache',
+          JSON.stringify(all.filter((r) => r.id !== id && r._docId !== id))
+        );
         return true;
       }
     },
@@ -1070,10 +1717,16 @@
       getAll: async function () {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         try {
-          const snap = await ESH_Firebase.db.collection('diagnoses').get();
+          const snap = await withPromiseTimeout(
+            ESH_Firebase.db.collection('diagnoses').get(),
+            12000,
+            'Loading diagnoses from Firestore timed out.'
+          );
           const list = [];
-          snap.forEach(doc => list.push(Object.assign({ _docId: doc.id }, doc.data())));
-          list.sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+          snap.forEach((doc) => list.push(Object.assign({ _docId: doc.id }, doc.data())));
+          list.sort((a, b) =>
+            String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))
+          );
           ESH_Firebase._markOnline();
           localStorage.setItem('esh_diagnoses_cache', JSON.stringify(list));
           return list;
@@ -1094,7 +1747,12 @@
         try {
           await ESH_Firebase.db.collection('diagnoses').doc(diag.id).set(diag);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('RECORD_DIAGNOSIS', 'Clinical Diagnosis', `Recorded ${diag.condition} (${diag.icdCode || 'ICD'}) for ${diag.patientName}`, diag.mrn);
+          await ESH_Firebase.logAudit(
+            'RECORD_DIAGNOSIS',
+            'Clinical Diagnosis',
+            `Recorded ${diag.condition} (${diag.icdCode || 'ICD'}) for ${diag.patientName}`,
+            diag.mrn
+          );
         } catch (e) {
           console.error('[Diagnoses] Firestore save error:', e);
           throw e;
@@ -1111,9 +1769,16 @@
         if (!id) throw new Error('Diagnosis ID is required.');
         await ESH_Firebase.db.collection('diagnoses').doc(id).delete();
         ESH_Firebase._markOnline();
-        await ESH_Firebase.logAudit('DELETE_DIAGNOSIS', 'Clinical Diagnosis', `Deleted diagnosis ${id}.`).catch(() => {});
+        await ESH_Firebase.logAudit(
+          'DELETE_DIAGNOSIS',
+          'Clinical Diagnosis',
+          `Deleted diagnosis ${id}.`
+        ).catch(() => {});
         const all = readArrayCache('esh_diagnoses_cache', []);
-        localStorage.setItem('esh_diagnoses_cache', JSON.stringify(all.filter(d => d.id !== id && d._docId !== id)));
+        localStorage.setItem(
+          'esh_diagnoses_cache',
+          JSON.stringify(all.filter((d) => d.id !== id && d._docId !== id))
+        );
         return true;
       }
     },
@@ -1125,10 +1790,16 @@
       getAll: async function () {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor', 'labtech']);
         try {
-          const snap = await ESH_Firebase.db.collection('lab_requests').get();
+          const snap = await withPromiseTimeout(
+            ESH_Firebase.db.collection('lab_requests').get(),
+            12000,
+            'Loading lab requests from Firestore timed out.'
+          );
           const list = [];
-          snap.forEach(doc => list.push(Object.assign({ _docId: doc.id }, doc.data())));
-          list.sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+          snap.forEach((doc) => list.push(Object.assign({ _docId: doc.id }, doc.data())));
+          list.sort((a, b) =>
+            String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))
+          );
           ESH_Firebase._markOnline();
           localStorage.setItem('esh_lab_requests_cache', JSON.stringify(list));
           return list;
@@ -1150,7 +1821,12 @@
         try {
           await ESH_Firebase.db.collection('lab_requests').doc(req.id).set(req);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('ORDER_LAB_TEST', 'Lab Requests', `Ordered test ${req.testName} (${req.urgency || 'Routine'}) for ${req.patientName}`, req.mrn);
+          await ESH_Firebase.logAudit(
+            'ORDER_LAB_TEST',
+            'Lab Requests',
+            `Ordered test ${req.testName} (${req.urgency || 'Routine'}) for ${req.patientName}`,
+            req.mrn
+          );
         } catch (e) {
           console.error('[Lab Requests] Firestore save error:', e);
           throw e;
@@ -1168,14 +1844,18 @@
           const patch = Object.assign({ status }, extra || {});
           await ESH_Firebase.db.collection('lab_requests').doc(id).set(patch, { merge: true });
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('UPDATE_LAB_STATUS', 'Lab Requests', `Updated lab request ${id} to ${status}`);
+          await ESH_Firebase.logAudit(
+            'UPDATE_LAB_STATUS',
+            'Lab Requests',
+            `Updated lab request ${id} to ${status}`
+          );
         } catch (e) {
           console.error('[Lab Requests] Firestore update error:', e);
           throw e;
         }
 
         const all = readArrayCache('esh_lab_requests_cache', []);
-        const item = all.find(r => r.id === id);
+        const item = all.find((r) => r.id === id);
         if (item) {
           item.status = status;
           localStorage.setItem('esh_lab_requests_cache', JSON.stringify(all));
@@ -1188,9 +1868,14 @@
         if (!id) throw new Error('Lab request ID is required.');
         await ESH_Firebase.db.collection('lab_requests').doc(id).delete();
         ESH_Firebase._markOnline();
-        await ESH_Firebase.logAudit('DELETE_LAB_REQUEST', 'Lab Requests', `Deleted lab request ${id}.`).catch(() => {});
+        await ESH_Firebase.logAudit('DELETE_LAB_REQUEST', 'Lab Requests', `Deleted lab request ${id}.`).catch(
+          () => {}
+        );
         const all = readArrayCache('esh_lab_requests_cache', []);
-        localStorage.setItem('esh_lab_requests_cache', JSON.stringify(all.filter(r => r.id !== id && r._docId !== id)));
+        localStorage.setItem(
+          'esh_lab_requests_cache',
+          JSON.stringify(all.filter((r) => r.id !== id && r._docId !== id))
+        );
         return true;
       }
     },
@@ -1202,10 +1887,14 @@
       getAll: async function () {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         try {
-          const [primarySnap, legacySnap] = await Promise.all([
-            ESH_Firebase.db.collection('reports').get(),
-            ESH_Firebase.db.collection('medical_reports').get()
-          ]);
+          const [primarySnap, legacySnap] = await withPromiseTimeout(
+            Promise.all([
+              ESH_Firebase.db.collection('reports').get(),
+              ESH_Firebase.db.collection('medical_reports').get()
+            ]),
+            12000,
+            'Loading clinical reports from Firestore timed out.'
+          );
           const byId = new Map();
           const normalize = (doc) => {
             const data = doc.data() || {};
@@ -1218,15 +1907,17 @@
               findings: data.findings || summary
             });
           };
-          legacySnap.forEach(doc => {
+          legacySnap.forEach((doc) => {
             const item = normalize(doc);
             byId.set(item.id, item);
           });
-          primarySnap.forEach(doc => {
+          primarySnap.forEach((doc) => {
             const item = normalize(doc);
             byId.set(item.id, item);
           });
-          const list = Array.from(byId.values()).sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+          const list = Array.from(byId.values()).sort((a, b) =>
+            String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))
+          );
           ESH_Firebase._markOnline();
           localStorage.setItem('esh_reports_cache', JSON.stringify(list));
           return list;
@@ -1238,7 +1929,8 @@
 
       create: async function (rep) {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
-        if (!rep.patientName || !(rep.title || rep.type)) throw new Error('Patient and report details are required.');
+        if (!rep.patientName || !(rep.title || rep.type))
+          throw new Error('Patient and report details are required.');
         rep.id = rep.id || 'REP-' + Math.floor(200 + Math.random() * 800);
         rep.patientId = rep.patientId || rep.mrn;
         rep.mrn = rep.mrn || rep.patientId;
@@ -1254,7 +1946,12 @@
             ESH_Firebase.db.collection('medical_reports').doc(rep.id).set(rep)
           ]);
           ESH_Firebase._markOnline();
-          await ESH_Firebase.logAudit('GENERATE_REPORT', 'Medical Reports', `Generated report ${rep.title} for ${rep.patientName} (${rep.id})`, rep.mrn);
+          await ESH_Firebase.logAudit(
+            'GENERATE_REPORT',
+            'Medical Reports',
+            `Generated report ${rep.title} for ${rep.patientName} (${rep.id})`,
+            rep.mrn
+          );
         } catch (e) {
           console.error('[Reports] Firestore save error:', e);
           throw e;
@@ -1274,9 +1971,14 @@
           ESH_Firebase.db.collection('medical_reports').doc(id).delete()
         ]);
         ESH_Firebase._markOnline();
-        await ESH_Firebase.logAudit('DELETE_REPORT', 'Medical Reports', `Deleted report ${id}.`).catch(() => {});
+        await ESH_Firebase.logAudit('DELETE_REPORT', 'Medical Reports', `Deleted report ${id}.`).catch(
+          () => {}
+        );
         const all = readArrayCache('esh_reports_cache', []);
-        localStorage.setItem('esh_reports_cache', JSON.stringify(all.filter(r => r.id !== id && r._docId !== id)));
+        localStorage.setItem(
+          'esh_reports_cache',
+          JSON.stringify(all.filter((r) => r.id !== id && r._docId !== id))
+        );
         return true;
       }
     },
@@ -1288,17 +1990,24 @@
       getByPatient: async function (mrn) {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
         if (!mrn) return [];
-        const snap = await ESH_Firebase.db.collection('encounter_notes').where('mrn', '==', mrn).get();
+        const snap = await withPromiseTimeout(
+          ESH_Firebase.db.collection('encounter_notes').where('mrn', '==', mrn).get(),
+          12000,
+          'Loading encounter notes from Firestore timed out.'
+        );
         const list = [];
-        snap.forEach(doc => list.push(Object.assign({ id: doc.id }, doc.data())));
-        list.sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
+        snap.forEach((doc) => list.push(Object.assign({ id: doc.id }, doc.data())));
+        list.sort((a, b) =>
+          String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))
+        );
         ESH_Firebase._markOnline();
         return list;
       },
 
       create: async function (note) {
         await ESH_Firebase.assertStaffAccess(['admin', 'doctor']);
-        if (!note.mrn || !note.title || !note.content) throw new Error('Patient, title, and clinical note are required.');
+        if (!note.mrn || !note.title || !note.content)
+          throw new Error('Patient, title, and clinical note are required.');
         const id = note.id || `NOTE-${Date.now()}`;
         const record = Object.assign({}, note, {
           id,
@@ -1308,7 +2017,12 @@
         });
         await ESH_Firebase.db.collection('encounter_notes').doc(id).set(record);
         ESH_Firebase._markOnline();
-        await ESH_Firebase.logAudit('ADD_ENCOUNTER_NOTE', 'Medical History', `Added encounter note "${record.title}" for ${record.mrn}`, record.mrn);
+        await ESH_Firebase.logAudit(
+          'ADD_ENCOUNTER_NOTE',
+          'Medical History',
+          `Added encounter note "${record.title}" for ${record.mrn}`,
+          record.mrn
+        );
         return record;
       }
     },
@@ -1320,9 +2034,13 @@
       getAll: async function () {
         await ESH_Firebase.assertStaffAccess();
         const uid = ESH_Firebase.auth.currentUser.uid;
-        const snap = await ESH_Firebase.db.collection('ai_search_history').where('uid', '==', uid).get();
+        const snap = await withPromiseTimeout(
+          ESH_Firebase.db.collection('ai_search_history').where('uid', '==', uid).get(),
+          12000,
+          'Loading lookup history from Firestore timed out.'
+        );
         const list = [];
-        snap.forEach(doc => list.push(Object.assign({ id: doc.id }, doc.data())));
+        snap.forEach((doc) => list.push(Object.assign({ id: doc.id }, doc.data())));
         list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
         return list.slice(0, 8);
       },
@@ -1345,8 +2063,33 @@
         const uid = ESH_Firebase.auth.currentUser.uid;
         const snap = await ESH_Firebase.db.collection('ai_search_history').where('uid', '==', uid).get();
         const batch = ESH_Firebase.db.batch();
-        snap.forEach(doc => batch.delete(doc.ref));
+        snap.forEach((doc) => batch.delete(doc.ref));
         if (!snap.empty) await batch.commit();
+      }
+    },
+
+    AuditLogs: {
+      getRecent: async function (limitCount = 50) {
+        await ESH_Firebase.assertStaffAccess('admin');
+        try {
+          const snap = await withPromiseTimeout(
+            ESH_Firebase.db
+              .collection('audit_logs')
+              .orderBy('timestamp', 'desc')
+              .limit(Number(limitCount) || 50)
+              .get(),
+            12000,
+            'Audit trail query timed out. Confirm your network connection and deployed Firestore rules.'
+          );
+          const logs = [];
+          snap.forEach((doc) => logs.push(doc.data()));
+          ESH_Firebase._markOnline();
+          localStorage.setItem('esh_audit_logs', JSON.stringify(logs));
+          return logs;
+        } catch (e) {
+          console.error('[AuditLogs] Firestore read failed:', e);
+          throw e;
+        }
       }
     },
 
@@ -1395,8 +2138,16 @@
       const lastLogged = this._recentViewLogs.get(key) || 0;
       if (now - lastLogged < 10000) return;
       this._recentViewLogs.set(key, now);
-      const action = `VIEW_${String(module || 'RECORD').toUpperCase().replace(/[^A-Z0-9]+/g, '_').slice(0, 48)}`;
-      return this.logAudit(action, module || 'Patient Records', details || `Viewed record ${targetMrn || ''}`.trim(), targetMrn);
+      const action = `VIEW_${String(module || 'RECORD')
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, '_')
+        .slice(0, 48)}`;
+      return this.logAudit(
+        action,
+        module || 'Patient Records',
+        details || `Viewed record ${targetMrn || ''}`.trim(),
+        targetMrn
+      );
     },
 
     /**
@@ -1416,7 +2167,15 @@
       const helperTimeout = (promise, ms = 15000) => {
         return Promise.race([
           promise,
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Cloud Firestore write timed out. Check security rules in Firebase Console.')), ms))
+          new Promise((_, reject) =>
+            setTimeout(
+              () =>
+                reject(
+                  new Error('Cloud Firestore write timed out. Check security rules in Firebase Console.')
+                ),
+              ms
+            )
+          )
         ]);
       };
 
@@ -1427,7 +2186,7 @@
         // Step 2: Seed Patients to Firestore
         report(2, totalSteps, 'Writing patient records to Cloud Firestore…');
         const batch1 = this.db.batch();
-        SEED_PATIENTS_DATA.forEach(pat => {
+        SEED_PATIENTS_DATA.forEach((pat) => {
           batch1.set(this.db.collection('patients').doc(pat.mrn), pat, { merge: true });
         });
         await helperTimeout(batch1.commit());
@@ -1435,10 +2194,10 @@
         // Step 3: Seed Appointments & Departments
         report(3, totalSteps, 'Writing appointments and hospital departments…');
         const batch2 = this.db.batch();
-        SEED_APPOINTMENTS_DATA.forEach(apt => {
+        SEED_APPOINTMENTS_DATA.forEach((apt) => {
           batch2.set(this.db.collection('appointments').doc(apt.id), apt, { merge: true });
         });
-        SEED_DEPARTMENTS_DATA.forEach(dept => {
+        SEED_DEPARTMENTS_DATA.forEach((dept) => {
           batch2.set(this.db.collection('departments').doc(dept.id), dept, { merge: true });
         });
         await helperTimeout(batch2.commit());
@@ -1446,16 +2205,16 @@
         // Step 4: Seed Prescriptions, Diagnoses, Lab Requests & Reports
         report(4, totalSteps, 'Writing clinical prescriptions, diagnoses, lab requisitions, and reports…');
         const batch3 = this.db.batch();
-        SEED_PRESCRIPTIONS_DATA.forEach(rx => {
+        SEED_PRESCRIPTIONS_DATA.forEach((rx) => {
           batch3.set(this.db.collection('prescriptions').doc(rx.id), rx, { merge: true });
         });
-        SEED_DIAGNOSES_DATA.forEach(d => {
+        SEED_DIAGNOSES_DATA.forEach((d) => {
           batch3.set(this.db.collection('diagnoses').doc(d.id), d, { merge: true });
         });
-        SEED_LAB_REQUESTS_DATA.forEach(lr => {
+        SEED_LAB_REQUESTS_DATA.forEach((lr) => {
           batch3.set(this.db.collection('lab_requests').doc(lr.id), lr, { merge: true });
         });
-        SEED_REPORTS_DATA.forEach(rep => {
+        SEED_REPORTS_DATA.forEach((rep) => {
           const fullRep = Object.assign({ summary: rep.findings || '' }, rep);
           batch3.set(this.db.collection('reports').doc(rep.id), fullRep, { merge: true });
           batch3.set(this.db.collection('medical_reports').doc(rep.id), fullRep, { merge: true });
@@ -1464,13 +2223,22 @@
 
         // Step 5: System Health doc
         report(5, totalSteps, 'Finalizing system health and initial audit trail…');
-        await helperTimeout(this.db.collection('_system').doc('health_check').set({
-          seededAt: new Date().toISOString(),
-          version: '1.0.0',
-          projectId: (window.ESH_FIREBASE_CONFIG ? window.ESH_FIREBASE_CONFIG.get().projectId : '') || '',
-          app: 'MedIndex ES Hospital',
-          status: 'online'
-        }, { merge: true }));
+        await helperTimeout(
+          this.db
+            .collection('_system')
+            .doc('health_check')
+            .set(
+              {
+                seededAt: new Date().toISOString(),
+                version: '1.0.0',
+                projectId:
+                  (window.ESH_FIREBASE_CONFIG ? window.ESH_FIREBASE_CONFIG.get().projectId : '') || '',
+                app: 'MedIndex ES Hospital',
+                status: 'online'
+              },
+              { merge: true }
+            )
+        );
 
         localStorage.setItem('esh_patients_cache', JSON.stringify(SEED_PATIENTS_DATA));
         localStorage.setItem('esh_appointments_cache', JSON.stringify(SEED_APPOINTMENTS_DATA));
@@ -1488,7 +2256,11 @@
         cloudError = err.message;
       }
 
-      await this.logAudit('DATABASE_SEEDED', 'System Setup', 'Hospital database seeded with clinical records.');
+      await this.logAudit(
+        'DATABASE_SEEDED',
+        'System Setup',
+        'Hospital database seeded with clinical records.'
+      );
 
       if (firestoreSuccess) {
         report(5, totalSteps, 'Seeding completed successfully in Cloud Firestore!');
@@ -1521,9 +2293,10 @@
   window.ESH_Firebase = ESH_Firebase;
 
   // Auto-init on script load
-  ESH_Firebase._initPromise = document.readyState === 'loading'
-    ? new Promise(resolve => {
-      document.addEventListener('DOMContentLoaded', () => resolve(ESH_Firebase.init()));
-    })
-    : ESH_Firebase.init();
+  ESH_Firebase._initPromise =
+    document.readyState === 'loading'
+      ? new Promise((resolve) => {
+          document.addEventListener('DOMContentLoaded', () => resolve(ESH_Firebase.init()));
+        })
+      : ESH_Firebase.init();
 })();

@@ -5,6 +5,7 @@
    always match the sidebar. Loaded after app.js and charts.js.
    ========================================================================== */
 
+/* exported buildDashboardModuleCards, initDashboard */
 const CARD_COLORS = ['blue', 'amber', 'mint', 'coral'];
 
 // Initial loading KPI definitions per role — hydrated immediately from Cloud Firestore.
@@ -13,26 +14,26 @@ const ROLE_KPIS = {
     { key: 'totalStaff', label: 'Staff Directory', value: '--', icon: ICONS.users, color: 'blue' },
     { key: 'totalPatients', label: 'Patient Records', value: '--', icon: ICONS.user, color: 'mint' },
     { key: 'totalDepts', label: 'Departments', value: '--', icon: ICONS.building, color: 'amber' },
-    { key: 'totalApts', label: 'Appointments', value: '--', icon: ICONS.calendar, color: 'coral' },
+    { key: 'totalApts', label: 'Appointments', value: '--', icon: ICONS.calendar, color: 'coral' }
   ],
   doctor: [
     { key: 'totalPatients', label: 'Patient Records', value: '--', icon: ICONS.user, color: 'blue' },
     { key: 'pendingLabs', label: 'Pending Lab Orders', value: '--', icon: ICONS.flask, color: 'amber' },
     { key: 'totalDiags', label: 'Diagnoses Recorded', value: '--', icon: ICONS.stethoscope, color: 'mint' },
-    { key: 'totalRx', label: 'Prescriptions Issued', value: '--', icon: ICONS.pill, color: 'coral' },
+    { key: 'totalRx', label: 'Prescriptions Issued', value: '--', icon: ICONS.pill, color: 'coral' }
   ],
   receptionist: [
     { key: 'totalApts', label: 'Total Appointments', value: '--', icon: ICONS.calendar, color: 'blue' },
     { key: 'checkedInApts', label: 'Checked-In', value: '--', icon: ICONS.checkIn, color: 'mint' },
     { key: 'totalPatients', label: 'Patient Records', value: '--', icon: ICONS.userPlus, color: 'amber' },
-    { key: 'scheduledApts', label: 'Scheduled / Waiting', value: '--', icon: ICONS.user, color: 'coral' },
+    { key: 'scheduledApts', label: 'Scheduled / Waiting', value: '--', icon: ICONS.user, color: 'coral' }
   ],
   labtech: [
     { key: 'pendingTests', label: 'Pending Tests', value: '--', icon: ICONS.clock, color: 'blue' },
     { key: 'samplesCount', label: 'Samples Registered', value: '--', icon: ICONS.vial, color: 'amber' },
     { key: 'resultsCount', label: 'Results Finalized', value: '--', icon: ICONS.edit, color: 'mint' },
-    { key: 'reportsCount', label: 'Reports Uploaded', value: '--', icon: ICONS.upload, color: 'coral' },
-  ],
+    { key: 'reportsCount', label: 'Reports Uploaded', value: '--', icon: ICONS.upload, color: 'coral' }
+  ]
 };
 
 const ROLE_MODULE_SUBTITLES = {
@@ -41,7 +42,7 @@ const ROLE_MODULE_SUBTITLES = {
     'departments.html': 'Wards, staff & capacity',
     'system-settings.html': 'Configure the system',
     'audit-logs.html': 'Who changed what, when',
-    'index-analyzer.html': 'Query plans & index health',
+    'index-analyzer.html': 'Query plans & index health'
   },
   doctor: {
     'patients.html': 'View & manage patient records',
@@ -49,22 +50,22 @@ const ROLE_MODULE_SUBTITLES = {
     'diagnosis.html': 'Record & review diagnoses',
     'prescriptions.html': 'Write & track prescriptions',
     'lab-requests.html': 'Order & follow up on labs',
-    'reports.html': 'Generate & review reports',
+    'reports.html': 'Generate & review reports'
   },
   receptionist: {
     'patient-registration.html': 'Register a new patient',
     'search.html': 'Find any patient fast',
     'appointments.html': "Today's schedule",
     'check-in.html': 'Check patients in on arrival',
-    'patients.html': 'Look up patient details',
+    'patients.html': 'Look up patient details'
   },
   labtech: {
     'pending-tests.html': 'Tests awaiting processing',
     'sample-management.html': 'Track samples end-to-end',
     'enter-results.html': 'Record test results',
     'upload-reports.html': 'Attach finished lab reports',
-    'lab-history.html': 'Past tests & results',
-  },
+    'lab-history.html': 'Past tests & results'
+  }
 };
 
 function setKpiValue(key, val, labelOverride) {
@@ -92,7 +93,7 @@ async function hydrateLiveKPIs(role) {
         window.ESH_Firebase.Appointments.getAll()
       ]);
       const staffList = staffRes.status === 'fulfilled' ? staffRes.value : [];
-      const activeStaff = staffList.filter(s => s.status === 'active').length;
+      const activeStaff = staffList.filter((s) => s.status === 'active').length;
       const patients = patRes.status === 'fulfilled' ? patRes.value : [];
       const depts = deptRes.status === 'fulfilled' ? deptRes.value : [];
       const apts = aptRes.status === 'fulfilled' ? aptRes.value : [];
@@ -111,7 +112,7 @@ async function hydrateLiveKPIs(role) {
       const labs = labRes.status === 'fulfilled' ? labRes.value : [];
       const diags = diagRes.status === 'fulfilled' ? diagRes.value : [];
       const rxs = rxRes.status === 'fulfilled' ? rxRes.value : [];
-      const pendingLabs = labs.filter(l => !/completed/i.test(l.status || '')).length;
+      const pendingLabs = labs.filter((l) => !/completed/i.test(l.status || '')).length;
       setKpiValue('totalPatients', patients.length);
       setKpiValue('pendingLabs', pendingLabs);
       setKpiValue('totalDiags', diags.length);
@@ -124,20 +125,23 @@ async function hydrateLiveKPIs(role) {
       const apts = aptRes.status === 'fulfilled' ? aptRes.value : [];
       const patients = patRes.status === 'fulfilled' ? patRes.value : [];
       setKpiValue('totalApts', apts.length);
-      setKpiValue('checkedInApts', apts.filter(a => a.status === 'Checked-In').length);
+      setKpiValue('checkedInApts', apts.filter((a) => a.status === 'Checked-In').length);
       setKpiValue('totalPatients', patients.length);
-      setKpiValue('scheduledApts', apts.filter(a => a.status === 'Scheduled').length);
+      setKpiValue('scheduledApts', apts.filter((a) => a.status === 'Scheduled').length);
     } else if (role === 'labtech') {
       const db = window.ESH_Firebase.db;
+      const withTimeout = window.ESH_Firebase.withTimeout || ((p) => p);
       const [reqSnap, smpSnap, resSnap, repSnap] = await Promise.allSettled([
-        db.collection('lab_requests').get(),
-        db.collection('lab_samples').get(),
-        db.collection('lab_results').get(),
-        db.collection('lab_reports').get()
+        withTimeout(db.collection('lab_requests').get(), 12000, 'Lab requests read timed out.'),
+        withTimeout(db.collection('lab_samples').get(), 12000, 'Lab samples read timed out.'),
+        withTimeout(db.collection('lab_results').get(), 12000, 'Lab results read timed out.'),
+        withTimeout(db.collection('lab_reports').get(), 12000, 'Lab reports read timed out.')
       ]);
       let pendingTests = 0;
       if (reqSnap.status === 'fulfilled') {
-        reqSnap.value.forEach(d => { if (!/completed/i.test(d.data()?.status || '')) pendingTests++; });
+        reqSnap.value.forEach((d) => {
+          if (!/completed/i.test(d.data()?.status || '')) pendingTests++;
+        });
       }
       setKpiValue('pendingTests', pendingTests);
       setKpiValue('samplesCount', smpSnap.status === 'fulfilled' ? smpSnap.value.size : 0);
@@ -153,7 +157,9 @@ function buildDashboardKPIs(role) {
   const strip = document.getElementById('kpiStrip');
   if (!strip) return;
   const kpis = ROLE_KPIS[role] || [];
-  strip.innerHTML = kpis.map((k, i) => `
+  strip.innerHTML = kpis
+    .map(
+      (k, i) => `
     <div class="stat-card" data-kpi-key="${k.key || ''}" style="animation-delay:${(i * 0.06).toFixed(2)}s">
       <div class="row-top">
         <div class="icon-box ${k.color}">${k.icon}</div>
@@ -161,7 +167,9 @@ function buildDashboardKPIs(role) {
       <div class="value">${k.value}</div>
       <div class="label">${k.label}</div>
     </div>
-  `).join('');
+  `
+    )
+    .join('');
   hydrateLiveKPIs(role);
 }
 
@@ -178,10 +186,12 @@ function buildDashboardModuleCards(role) {
     icon: item.icon,
     title: item.label,
     subtitle: (ROLE_MODULE_SUBTITLES[role] && ROLE_MODULE_SUBTITLES[role][item.href]) || 'Open module',
-    color: CARD_COLORS[i % CARD_COLORS.length],
+    color: CARD_COLORS[i % CARD_COLORS.length]
   }));
 
-  grid.innerHTML = cards.map((c, i) => `
+  grid.innerHTML = cards
+    .map(
+      (c, i) => `
     <div class="stat-card nav-card" data-href="${c.href}" role="button" tabindex="0" style="animation-delay:${(0.02 + i * 0.06).toFixed(2)}s">
       <div class="row-top">
         <div class="icon-box ${c.color}">${c.icon}</div>
@@ -190,15 +200,22 @@ function buildDashboardModuleCards(role) {
       <div class="value">${c.title}</div>
       <div class="label">${c.subtitle}</div>
     </div>
-  `).join('');
+  `
+    )
+    .join('');
 
   // Nav cards are added dynamically, so wire clicks here (delegated to be
   // safe even if this runs more than once).
   grid.querySelectorAll('.nav-card[data-href]').forEach((card) => {
-    function openCard() { location.href = card.dataset.href; }
+    function openCard() {
+      location.href = card.dataset.href;
+    }
     card.addEventListener('click', openCard);
     card.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCard(); }
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openCard();
+      }
     });
   });
 }
@@ -206,10 +223,10 @@ function buildDashboardModuleCards(role) {
 function buildDashboardNav(role) {
   const navMenu = document.getElementById('dashboardNav');
   if (!navMenu) return;
-  
+
   const roleNav = NAV_CONFIG[role];
   const currentPage = location.pathname.split('/').pop() || 'dashboard.html';
-  
+
   const navItemHTML = (item) => `
     <a href="${item.href}" class="dashboard-nav-item${currentPage === item.href ? ' active' : ''}">
       <div class="dashboard-nav-icon">${item.icon}</div>
@@ -233,21 +250,21 @@ function buildDashboardNav(role) {
       </div>
     </div>
   `;
-  
+
   navMenu.innerHTML = html;
 }
 
 function buildDashboardSearchTools() {
   const searchToolsSection = document.getElementById('dashboardSearchTools');
   if (!searchToolsSection) return;
-  
+
   const currentPage = location.pathname.split('/').pop() || 'dashboard.html';
-  
+
   // Get Smart Search and Clinical Lookup items
-  const searchItems = SHARED_NAV_ITEMS.filter(item => 
-    item.href === 'search.html' || item.href === 'ai-search.html'
+  const searchItems = SHARED_NAV_ITEMS.filter(
+    (item) => item.href === 'search.html' || item.href === 'ai-search.html'
   );
-  
+
   const navItemHTML = (item) => `
     <a href="${item.href}" class="dashboard-nav-item${currentPage === item.href ? ' active' : ''}">
       <div class="dashboard-nav-icon">${item.icon}</div>
@@ -262,7 +279,7 @@ function buildDashboardSearchTools() {
       ${searchItems.map(navItemHTML).join('')}
     </div>
   `;
-  
+
   searchToolsSection.innerHTML = html;
 }
 
@@ -288,3 +305,6 @@ function initDashboard() {
     window.buildDashboardCharts(role);
   }
 }
+
+window.buildDashboardModuleCards = buildDashboardModuleCards;
+window.initDashboard = initDashboard;

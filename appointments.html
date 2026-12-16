@@ -180,6 +180,7 @@
 
   let appointmentsList = [];
   let isLoadingAppointments = false;
+  let hasLoadedAppointments = false;
   const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[char]);
@@ -191,6 +192,7 @@
     try {
       if (window.ESH_Firebase && window.ESH_Firebase.Appointments) {
         appointmentsList = await window.ESH_Firebase.Appointments.getAll();
+        hasLoadedAppointments = true;
       }
       renderStats();
       renderTable();
@@ -342,7 +344,9 @@
   updateAptDate();
 
   document.addEventListener('DOMContentLoaded', loadAppointments);
-  window.addEventListener('esh-firebase-state-changed', loadAppointments);
+  window.addEventListener('esh-firebase-state-changed', (e) => {
+    if (!hasLoadedAppointments && e?.detail?.initialized) loadAppointments();
+  });
 </script>
 </body>
 </html>

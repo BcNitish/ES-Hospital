@@ -12,7 +12,7 @@ const { createHash, randomBytes, randomInt, timingSafeEqual } = require('crypto'
 const helmet = require('helmet');
 
 try {
-  require('dotenv').config({ path: path.join(__dirname, '.env') });
+  require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true });
 } catch (err) {
   console.warn('[server] dotenv could not be loaded:', err.message);
 }
@@ -20,7 +20,9 @@ try {
 function envValue(name) {
   const raw = process.env[name];
   if (raw == null) return '';
-  return String(raw).trim().replace(/^['"]+|['"]+$/g, '');
+  return String(raw)
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '');
 }
 
 const PORT = Number(envValue('PORT')) || 3000;
@@ -28,7 +30,8 @@ const HOST = envValue('HOST') || '127.0.0.1';
 const APPROVABLE_ROLES = new Set(['admin', 'doctor', 'receptionist', 'labtech']);
 const ROOT_REALPATH = fs.realpathSync(__dirname);
 const ALLOWED_HTML_ROOT_PAGES = new Set(
-  fs.readdirSync(__dirname)
+  fs
+    .readdirSync(__dirname)
     .filter((file) => file.toLowerCase().endsWith('.html'))
     .map((file) => file.toLowerCase())
 );
@@ -69,6 +72,7 @@ const applyHelmet = helmet({
       connectSrc: [
         "'self'",
         'https://*.googleapis.com',
+        'https://firebase.googleapis.com',
         'https://www.gstatic.com',
         'https://cdnjs.cloudflare.com',
         'https://*.firebaseio.com',
@@ -77,6 +81,8 @@ const applyHelmet = helmet({
         'https://firebasestorage.googleapis.com',
         'https://*.firebasestorage.app'
       ],
+      frameSrc: ["'self'", 'https://*.firebaseapp.com'],
+      workerSrc: ["'self'", 'blob:'],
       frameAncestors: ["'none'"],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
@@ -129,7 +135,16 @@ function pruneExpired(map, now) {
   }
 }
 
-function enforceRateLimit(req, bucketName, { windowMs = 15 * 60 * 1000, maxLocal = 60, maxRemote = 20, message = 'Too many requests. Please try again later.' } = {}) {
+function enforceRateLimit(
+  req,
+  bucketName,
+  {
+    windowMs = 15 * 60 * 1000,
+    maxLocal = 60,
+    maxRemote = 20,
+    message = 'Too many requests. Please try again later.'
+  } = {}
+) {
   const now = Date.now();
   pruneExpired(rateLimitBuckets, now);
   const ip = getClientIp(req);
@@ -178,8 +193,12 @@ function clearAdminCodeFailure(req, email) {
 }
 
 function timingSafeEqualStrings(a, b) {
-  const digestA = createHash('sha256').update(String(a || ''), 'utf8').digest();
-  const digestB = createHash('sha256').update(String(b || ''), 'utf8').digest();
+  const digestA = createHash('sha256')
+    .update(String(a || ''), 'utf8')
+    .digest();
+  const digestB = createHash('sha256')
+    .update(String(b || ''), 'utf8')
+    .digest();
   return timingSafeEqual(digestA, digestB);
 }
 
@@ -249,14 +268,23 @@ function resetSecurityStateForTesting() {
 
 function getAdminEmails() {
   const configuredEmails = envValue('FIREBASE_ADMIN_EMAILS') || envValue('ADMIN_EMAIL') || '';
-  return new Set(configuredEmails
-    .split(',')
-    .map(email => email.trim().toLowerCase().replace(/^['"]+|['"]+$/g, ''))
-    .filter(Boolean));
+  return new Set(
+    configuredEmails
+      .split(',')
+      .map((email) =>
+        email
+          .trim()
+          .toLowerCase()
+          .replace(/^['"]+|['"]+$/g, '')
+      )
+      .filter(Boolean)
+  );
 }
 
 async function hasActiveAdmin(app) {
-  const snapshot = await app.firestore().collection('staff')
+  const snapshot = await app
+    .firestore()
+    .collection('staff')
     .where('role', '==', 'admin')
     .where('status', '==', 'active')
     .get();
@@ -307,7 +335,7 @@ function assertStrongPassword(password) {
 function readJson(req) {
   return new Promise((resolve, reject) => {
     let body = '';
-    req.on('data', chunk => {
+    req.on('data', (chunk) => {
       body += chunk;
       if (body.length > 1024 * 1024) {
         reject(new HttpError(413, 'Request body is too large.'));
@@ -352,7 +380,10 @@ async function verifyRequestUser(req) {
     user = await app.auth().getUser(decoded.uid);
   } catch (err) {
     if (err && err.code === 'auth/user-not-found') {
-      throw new HttpError(401, 'This sign-in belongs to a different Firebase project or user. Clear browser site data and sign in again.');
+      throw new HttpError(
+        401,
+        'This sign-in belongs to a different Firebase project or user. Clear browser site data and sign in again.'
+      );
     }
     throw err;
   }
@@ -381,17 +412,18 @@ async function requireActiveStaff(app, user, decoded, allowedRoles) {
 
   const staffSnapshot = await app.firestore().collection('staff').doc(user.uid).get();
   const staff = staffSnapshot.exists ? staffSnapshot.data() : null;
-  const sessionVersion = Number.isSafeInteger(staff?.sessionVersion) && staff.sessionVersion >= 0
-    ? staff.sessionVersion
-    : 0;
+  const sessionVersion =
+    Number.isSafeInteger(staff?.sessionVersion) && staff.sessionVersion >= 0 ? staff.sessionVersion : 0;
   if (
-    !staff
-    || staff.uid !== user.uid
-    || staff.status !== 'active'
-    || String(staff.email || '').trim().toLowerCase() !== user.email.trim().toLowerCase()
-    || staff.role !== decoded.role
-    || (staff.staffId || staff.id) !== decoded.staffId
-    || sessionVersion !== (Number.isSafeInteger(decoded.sessionVersion) ? decoded.sessionVersion : 0)
+    !staff ||
+    staff.uid !== user.uid ||
+    staff.status !== 'active' ||
+    String(staff.email || '')
+      .trim()
+      .toLowerCase() !== user.email.trim().toLowerCase() ||
+    staff.role !== decoded.role ||
+    (staff.staffId || staff.id) !== decoded.staffId ||
+    sessionVersion !== (Number.isSafeInteger(decoded.sessionVersion) ? decoded.sessionVersion : 0)
   ) {
     throw new HttpError(403, 'Your staff account is not authorized for this action.');
   }
@@ -403,13 +435,21 @@ async function findPatientConflictForUidOrEmail(app, uid, email) {
   const byUid = await patients.where('portalUid', '==', uid).limit(1).get();
   if (!byUid.empty) return true;
   if (email) {
-    const byEmail = await patients.where('email', '==', email.toLowerCase()).where('portalUid', '!=', null).limit(1).get().catch(() => null);
+    const byEmail = await patients
+      .where('email', '==', email.toLowerCase())
+      .where('portalUid', '!=', null)
+      .limit(1)
+      .get()
+      .catch(() => null);
     if (byEmail && !byEmail.empty) return true;
   }
   return false;
 }
 
-async function writeServerAuditLog(app, { action, module, details, actorUid, actorName, actorRole, targetMrn }) {
+async function writeServerAuditLog(
+  app,
+  { action, module, details, actorUid, actorName, actorRole, targetMrn }
+) {
   try {
     const entry = {
       action: String(action || 'SERVER_ACTION').slice(0, 64),
@@ -440,18 +480,30 @@ async function findPatientRecordByMrn(app, mrn) {
 
 function patientProfile(record) {
   const fields = [
-    'name', 'mrn', 'age', 'gender', 'bloodGroup', 'phone', 'email',
-    'department', 'doctor', 'condition', 'status', 'admissionDate'
+    'name',
+    'mrn',
+    'age',
+    'gender',
+    'bloodGroup',
+    'phone',
+    'email',
+    'department',
+    'doctor',
+    'condition',
+    'status',
+    'admissionDate'
   ];
-  return Object.fromEntries(fields
-    .filter(field => ['string', 'number'].includes(typeof record[field]))
-    .map(field => [field, record[field]]));
+  return Object.fromEntries(
+    fields
+      .filter((field) => ['string', 'number'].includes(typeof record[field]))
+      .map((field) => [field, record[field]])
+  );
 }
 
 function patientRecordItem(document, fields) {
   const data = document.data();
   const item = { id: document.id };
-  fields.forEach(field => {
+  fields.forEach((field) => {
     if (['string', 'number', 'boolean'].includes(typeof data[field])) item[field] = data[field];
   });
   return item;
@@ -460,14 +512,15 @@ function patientRecordItem(document, fields) {
 async function findLinkedPatientRecord(app, user) {
   if (!user.email || !user.emailVerified) return null;
   const patients = app.firestore().collection('patients');
-  const matches = await patients
-    .where('portalUid', '==', user.uid)
-    .limit(2)
-    .get();
+  const matches = await patients.where('portalUid', '==', user.uid).limit(2).get();
   if (matches.size === 1) {
     const doc = matches.docs[0];
     const patient = doc.data();
-    if (String(patient.email || '').trim().toLowerCase() !== user.email.trim().toLowerCase()) {
+    if (
+      String(patient.email || '')
+        .trim()
+        .toLowerCase() !== user.email.trim().toLowerCase()
+    ) {
       return null;
     }
     if (patient.portalAccess === 'pending_verification') {
@@ -479,20 +532,20 @@ async function findLinkedPatientRecord(app, user) {
   }
   if (matches.size > 1) return null;
 
-  const emailMatches = await patients
-    .where('email', '==', user.email.trim().toLowerCase())
-    .limit(2)
-    .get();
+  const emailMatches = await patients.where('email', '==', user.email.trim().toLowerCase()).limit(2).get();
   if (emailMatches.size !== 1) return null;
   const candidate = emailMatches.docs[0];
   const candidateData = candidate.data();
   if (candidateData.portalUid || candidateData.portalAccess === 'disabled') return null;
-  await candidate.ref.set({
-    portalUid: user.uid,
-    portalAccess: 'active',
-    portalInvitationHash: null,
-    portalInvitationExpiresAt: null
-  }, { merge: true });
+  await candidate.ref.set(
+    {
+      portalUid: user.uid,
+      portalAccess: 'active',
+      portalInvitationHash: null,
+      portalInvitationExpiresAt: null
+    },
+    { merge: true }
+  );
   return candidate;
 }
 
@@ -513,8 +566,8 @@ async function queryPatientRecords(app, collectionName, mrn, fields) {
     collection.where('patientId', '==', mrn).limit(100).get()
   ]);
   const documents = new Map();
-  byMrn.docs.concat(byPatientId.docs).forEach(document => documents.set(document.id, document));
-  return Array.from(documents.values(), document => patientRecordItem(document, fields));
+  byMrn.docs.concat(byPatientId.docs).forEach((document) => documents.set(document.id, document));
+  return Array.from(documents.values(), (document) => patientRecordItem(document, fields));
 }
 
 async function createPatientInvitation(req, res) {
@@ -530,10 +583,10 @@ async function createPatientInvitation(req, res) {
   const patient = await findPatientRecordByMrn(app, mrn);
   const patientEmail = typeof patient?.data.email === 'string' ? patient.data.email.trim().toLowerCase() : '';
   if (
-    !patient
-    || patient.data.mrn !== mrn
-    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patientEmail)
-    || patientEmail.length > 254
+    !patient ||
+    patient.data.mrn !== mrn ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(patientEmail) ||
+    patientEmail.length > 254
   ) {
     throw new HttpError(404, 'The patient record or its contact email was not found.');
   }
@@ -542,10 +595,13 @@ async function createPatientInvitation(req, res) {
   }
 
   const token = randomBytes(32).toString('base64url');
-  await patient.ref.set({
-    portalInvitationHash: createHash('sha256').update(token).digest('hex'),
-    portalInvitationExpiresAt: Date.now() + 24 * 60 * 60 * 1000
-  }, { merge: true });
+  await patient.ref.set(
+    {
+      portalInvitationHash: createHash('sha256').update(token).digest('hex'),
+      portalInvitationExpiresAt: Date.now() + 24 * 60 * 60 * 1000
+    },
+    { merge: true }
+  );
   await writeServerAuditLog(app, {
     action: 'CREATE_PATIENT_INVITE',
     module: 'Patient Portal',
@@ -566,8 +622,10 @@ async function provisionPatientPortal(req, res) {
   const mrn = typeof body.mrn === 'string' ? body.mrn.trim() : '';
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';
-  if (!mrn || mrn.length > 64 || mrn.includes('/')) throw new HttpError(400, 'A valid patient MRN is required.');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new HttpError(400, 'Enter a valid patient email address.');
+  if (!mrn || mrn.length > 64 || mrn.includes('/'))
+    throw new HttpError(400, 'A valid patient MRN is required.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
+    throw new HttpError(400, 'Enter a valid patient email address.');
   assertStrongPassword(password);
 
   if (getAdminEmails().has(email)) {
@@ -583,7 +641,10 @@ async function provisionPatientPortal(req, res) {
     portalUser = await firebaseAdminApp.auth().getUserByEmail(email);
     const staffConflict = await findStaffRecord(app, portalUser);
     if (staffConflict || portalUser.customClaims?.staff === true) {
-      throw new HttpError(409, 'This email is already associated with a hospital staff account and cannot be provisioned for Patient Portal.');
+      throw new HttpError(
+        409,
+        'This email is already associated with a hospital staff account and cannot be provisioned for Patient Portal.'
+      );
     }
     portalUser = await firebaseAdminApp.auth().updateUser(portalUser.uid, {
       password,
@@ -603,13 +664,16 @@ async function provisionPatientPortal(req, res) {
     });
   }
 
-  await patient.ref.set({
-    email,
-    portalUid: portalUser.uid,
-    portalAccess: 'active',
-    portalInvitationHash: null,
-    portalInvitationExpiresAt: null
-  }, { merge: true });
+  await patient.ref.set(
+    {
+      email,
+      portalUid: portalUser.uid,
+      portalAccess: 'active',
+      portalInvitationHash: null,
+      portalInvitationExpiresAt: null
+    },
+    { merge: true }
+  );
   await writeServerAuditLog(app, {
     action: 'PROVISION_PATIENT_PORTAL',
     module: 'Patient Portal',
@@ -634,14 +698,20 @@ async function revokePatientPortal(req, res) {
   if (!patient || patient.data.mrn !== mrn) throw new HttpError(404, 'Patient record was not found.');
 
   const portalUid = typeof patient.data.portalUid === 'string' ? patient.data.portalUid : '';
-  await patient.ref.set({
-    portalUid: null,
-    portalAccess: 'disabled',
-    portalInvitationHash: null,
-    portalInvitationExpiresAt: null
-  }, { merge: true });
+  await patient.ref.set(
+    {
+      portalUid: null,
+      portalAccess: 'disabled',
+      portalInvitationHash: null,
+      portalInvitationExpiresAt: null
+    },
+    { merge: true }
+  );
   if (portalUid) {
-    await app.auth().revokeRefreshTokens(portalUid).catch(() => {});
+    await app
+      .auth()
+      .revokeRefreshTokens(portalUid)
+      .catch(() => {});
   }
   await writeServerAuditLog(app, {
     action: 'REVOKE_PATIENT_PORTAL',
@@ -670,12 +740,14 @@ async function claimPatientInvitation(req, res) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new HttpError(400, 'A valid patient invitation is required.');
 
   const invitationHash = createHash('sha256').update(token).digest('hex');
-  const matches = await app.firestore().collection('patients')
+  const matches = await app
+    .firestore()
+    .collection('patients')
     .where('portalInvitationHash', '==', invitationHash)
     .limit(2)
     .get();
   if (matches.size !== 1) {
-    if (matches.empty && await findLinkedPatientRecord(app, user)) {
+    if (matches.empty && (await findLinkedPatientRecord(app, user))) {
       sendJson(res, 200, { status: 'active' });
       return;
     }
@@ -683,23 +755,25 @@ async function claimPatientInvitation(req, res) {
   }
 
   const patientRef = matches.docs[0].ref;
-  const existingLinks = await app.firestore().collection('patients')
+  const existingLinks = await app
+    .firestore()
+    .collection('patients')
     .where('portalUid', '==', user.uid)
     .limit(1)
     .get();
   try {
-    await app.firestore().runTransaction(async transaction => {
+    await app.firestore().runTransaction(async (transaction) => {
       const patientSnapshot = await transaction.get(patientRef);
       if (!patientSnapshot.exists) throw new HttpError(403, 'This patient invitation is invalid or expired.');
       const patient = patientSnapshot.data();
       if (
-        !existingLinks.empty
-        || patient.portalInvitationHash !== invitationHash
-        || !Number.isSafeInteger(patient.portalInvitationExpiresAt)
-        || patient.portalInvitationExpiresAt <= Date.now()
-        || patient.portalUid
-        || typeof patient.email !== 'string'
-        || patient.email.trim().toLowerCase() !== user.email.trim().toLowerCase()
+        !existingLinks.empty ||
+        patient.portalInvitationHash !== invitationHash ||
+        !Number.isSafeInteger(patient.portalInvitationExpiresAt) ||
+        patient.portalInvitationExpiresAt <= Date.now() ||
+        patient.portalUid ||
+        typeof patient.email !== 'string' ||
+        patient.email.trim().toLowerCase() !== user.email.trim().toLowerCase()
       ) {
         throw new HttpError(403, 'This patient invitation is invalid or expired.');
       }
@@ -728,7 +802,10 @@ async function patientSelfSignup(req, res) {
   const email = user.email.trim().toLowerCase();
   const staffConflict = await findStaffRecord(app, user);
   if (staffConflict || user.customClaims?.staff === true || getAdminEmails().has(email)) {
-    throw new HttpError(409, 'This email is already registered as a hospital staff account. Use Staff Sign In instead.');
+    throw new HttpError(
+      409,
+      'This email is already registered as a hospital staff account. Use Staff Sign In instead.'
+    );
   }
 
   const body = await readJson(req);
@@ -761,26 +838,37 @@ async function patientSelfSignup(req, res) {
   if (requestedMrn) {
     const existingByMrn = await findPatientRecordByMrn(app, requestedMrn);
     if (!existingByMrn) {
-      throw new HttpError(404, `No hospital patient record found for ${requestedMrn}. Leave MRN blank to register as a new patient.`);
+      throw new HttpError(
+        404,
+        `No hospital patient record found for ${requestedMrn}. Leave MRN blank to register as a new patient.`
+      );
     }
     const data = existingByMrn.data;
     if (data.portalAccess === 'disabled') {
-      throw new HttpError(403, 'Portal access for this patient record has been disabled. Contact the hospital.');
+      throw new HttpError(
+        403,
+        'Portal access for this patient record has been disabled. Contact the hospital.'
+      );
     }
     if (data.portalUid && data.portalUid !== user.uid) {
       throw new HttpError(409, 'This patient record is already linked to another portal account.');
     }
-    const recordEmail = String(data.email || '').trim().toLowerCase();
+    const recordEmail = String(data.email || '')
+      .trim()
+      .toLowerCase();
     if (!recordEmail || recordEmail !== email) {
       throw new HttpError(403, 'The email address must match the email registered on this MRN record.');
     }
     if (user.emailVerified) {
-      await existingByMrn.ref.set({
-        portalUid: user.uid,
-        portalAccess: 'active',
-        portalInvitationHash: null,
-        portalInvitationExpiresAt: null
-      }, { merge: true });
+      await existingByMrn.ref.set(
+        {
+          portalUid: user.uid,
+          portalAccess: 'active',
+          portalInvitationHash: null,
+          portalInvitationExpiresAt: null
+        },
+        { merge: true }
+      );
       sendJson(res, 200, { status: 'active', mrn: data.mrn, existingPatient: true });
       return;
     }
@@ -793,18 +881,24 @@ async function patientSelfSignup(req, res) {
     const doc = existingByEmail.docs[0];
     const data = doc.data();
     if (data.portalAccess === 'disabled') {
-      throw new HttpError(403, 'Portal access for this patient record has been disabled. Contact the hospital.');
+      throw new HttpError(
+        403,
+        'Portal access for this patient record has been disabled. Contact the hospital.'
+      );
     }
     if (data.portalUid && data.portalUid !== user.uid) {
       throw new HttpError(409, 'A patient portal account already exists for this email.');
     }
     if (user.emailVerified) {
-      await doc.ref.set({
-        portalUid: user.uid,
-        portalAccess: 'active',
-        portalInvitationHash: null,
-        portalInvitationExpiresAt: null
-      }, { merge: true });
+      await doc.ref.set(
+        {
+          portalUid: user.uid,
+          portalAccess: 'active',
+          portalInvitationHash: null,
+          portalInvitationExpiresAt: null
+        },
+        { merge: true }
+      );
       sendJson(res, 200, { status: 'active', mrn: data.mrn, existingPatient: true });
       return;
     }
@@ -852,31 +946,90 @@ async function patientSelfSignup(req, res) {
 
 async function getPatientPortalRecords(req, res) {
   const { app, user } = await verifyRequestUser(req);
-  if (!user.email || !user.emailVerified) throw new HttpError(403, 'Verify your email address to access the Patient Portal.');
+  if (!user.email || !user.emailVerified)
+    throw new HttpError(403, 'Verify your email address to access the Patient Portal.');
   if (user.customClaims?.staff === true) {
     throw new HttpError(403, 'Staff accounts must use the clinical portal.');
   }
 
   const patientDocument = await findLinkedPatientRecord(app, user);
   if (!patientDocument) {
-    throw new HttpError(403, 'This account does not have an active patient portal record. Sign up or activate an invitation first.');
+    throw new HttpError(
+      403,
+      'This account does not have an active patient portal record. Sign up or activate an invitation first.'
+    );
   }
 
   const patient = patientDocument.data();
   const mrn = typeof patient.mrn === 'string' ? patient.mrn : '';
   if (!mrn) throw new HttpError(403, 'This patient account is not linked to a valid patient record.');
 
-  const [appointments, diagnoses, prescriptions, labRequests, primaryReports, legacyReports] = await Promise.all([
-    queryPatientRecords(app, 'appointments', mrn, ['date', 'time', 'type', 'doctorName', 'doctor', 'dept', 'status']),
-    queryPatientRecords(app, 'diagnoses', mrn, ['condition', 'category', 'icdCode', 'severity', 'date', 'doctor', 'notes']),
-    queryPatientRecords(app, 'prescriptions', mrn, ['medication', 'dosage', 'frequency', 'duration', 'doctor', 'date', 'status', 'notes']),
-    queryPatientRecords(app, 'lab_requests', mrn, ['testName', 'urgency', 'date', 'doctor', 'status', 'department', 'specimen', 'notes', 'result', 'resultNotes']),
-    queryPatientRecords(app, 'reports', mrn, ['title', 'type', 'doctor', 'date', 'status', 'findings', 'summary', 'plan']),
-    queryPatientRecords(app, 'medical_reports', mrn, ['title', 'type', 'doctor', 'date', 'status', 'findings', 'summary', 'plan'])
-  ]);
-  const mergedReports = Array.from(new Map(
-    primaryReports.concat(legacyReports).map(item => [item.id, item])
-  ).values());
+  const [appointments, diagnoses, prescriptions, labRequests, primaryReports, legacyReports] =
+    await Promise.all([
+      queryPatientRecords(app, 'appointments', mrn, [
+        'date',
+        'time',
+        'type',
+        'doctorName',
+        'doctor',
+        'dept',
+        'status'
+      ]),
+      queryPatientRecords(app, 'diagnoses', mrn, [
+        'condition',
+        'category',
+        'icdCode',
+        'severity',
+        'date',
+        'doctor',
+        'notes'
+      ]),
+      queryPatientRecords(app, 'prescriptions', mrn, [
+        'medication',
+        'dosage',
+        'frequency',
+        'duration',
+        'doctor',
+        'date',
+        'status',
+        'notes'
+      ]),
+      queryPatientRecords(app, 'lab_requests', mrn, [
+        'testName',
+        'urgency',
+        'date',
+        'doctor',
+        'status',
+        'department',
+        'specimen',
+        'notes',
+        'result',
+        'resultNotes'
+      ]),
+      queryPatientRecords(app, 'reports', mrn, [
+        'title',
+        'type',
+        'doctor',
+        'date',
+        'status',
+        'findings',
+        'summary',
+        'plan'
+      ]),
+      queryPatientRecords(app, 'medical_reports', mrn, [
+        'title',
+        'type',
+        'doctor',
+        'date',
+        'status',
+        'findings',
+        'summary',
+        'plan'
+      ])
+    ]);
+  const mergedReports = Array.from(
+    new Map(primaryReports.concat(legacyReports).map((item) => [item.id, item])).values()
+  );
   await writeServerAuditLog(app, {
     action: 'VIEW_PATIENT_PORTAL_RECORDS',
     module: 'Patient Portal',
@@ -886,11 +1039,23 @@ async function getPatientPortalRecords(req, res) {
     actorRole: 'patient',
     targetMrn: mrn
   });
-  sendJson(res, 200, { patient: patientProfile(patient), appointments, diagnoses, prescriptions, labRequests, reports: mergedReports });
+  sendJson(res, 200, {
+    patient: patientProfile(patient),
+    appointments,
+    diagnoses,
+    prescriptions,
+    labRequests,
+    reports: mergedReports
+  });
 }
 
 async function createStaffSession(req, res) {
-  enforceRateLimit(req, 'login', { windowMs: 15 * 60 * 1000, maxLocal: 60, maxRemote: 20, message: 'Too many sign-in attempts. Try again later.' });
+  enforceRateLimit(req, 'login', {
+    windowMs: 15 * 60 * 1000,
+    maxLocal: 60,
+    maxRemote: 20,
+    message: 'Too many sign-in attempts. Try again later.'
+  });
   const { app, user } = await verifyRequestUser(req);
   if (!user.email) {
     throw new HttpError(400, 'A valid email address is required.');
@@ -907,20 +1072,30 @@ async function createStaffSession(req, res) {
 
   if (!user.emailVerified) {
     if (isAllowlistedAdmin || (record && record.data.status === 'active')) {
-      await app.auth().updateUser(user.uid, { emailVerified: true }).catch(() => {});
+      await app
+        .auth()
+        .updateUser(user.uid, { emailVerified: true })
+        .catch(() => {});
     } else if (record && record.data.status === 'pending' && !(await hasActiveAdmin(app))) {
-      throw new HttpError(403, 'Your registration is pending and no Hospital Administrator exists yet. Create the first Administrator account on Staff Sign Up to approve staff.');
+      throw new HttpError(
+        403,
+        'Your registration is pending and no Hospital Administrator exists yet. Create the first Administrator account on Staff Sign Up to approve staff.'
+      );
     } else {
-      throw new HttpError(403, 'Verify your email address before signing in, or wait for administrator approval.');
+      throw new HttpError(
+        403,
+        'Verify your email address before signing in, or wait for administrator approval.'
+      );
     }
   }
   let profile;
 
   if (isAllowlistedAdmin) {
     const existingStaffId = record?.data.staffId || record?.data.id || '';
-    const staffId = existingStaffId && !/^PENDING-/i.test(existingStaffId)
-      ? existingStaffId
-      : `ADM-${user.uid.slice(0, 8).toUpperCase()}`;
+    const staffId =
+      existingStaffId && !/^PENDING-/i.test(existingStaffId)
+        ? existingStaffId
+        : `ADM-${user.uid.slice(0, 8).toUpperCase()}`;
     profile = Object.assign({}, record ? record.data : {}, {
       uid: user.uid,
       id: staffId,
@@ -928,18 +1103,22 @@ async function createStaffSession(req, res) {
       name: record?.data.name || user.displayName || user.email.split('@')[0],
       email: user.email.toLowerCase(),
       role: 'admin',
-      dept: record?.data.dept && record.data.dept !== 'Pending approval'
-        ? record.data.dept
-        : 'Hospital Administration',
+      dept:
+        record?.data.dept && record.data.dept !== 'Pending approval'
+          ? record.data.dept
+          : 'Hospital Administration',
       status: 'active'
     });
   } else {
     if (!record) throw new HttpError(403, 'No staff account is approved for this email.');
     if (record.data.status === 'pending') {
       const adminReady = await hasActiveAdmin(app);
-      throw new HttpError(403, adminReady
-        ? 'Your staff registration is awaiting administrator approval in Staff Management.'
-        : 'Your registration is pending and no Hospital Administrator exists yet. Create the first Administrator account on Staff Sign Up to approve staff.');
+      throw new HttpError(
+        403,
+        adminReady
+          ? 'Your staff registration is awaiting administrator approval in Staff Management.'
+          : 'Your registration is pending and no Hospital Administrator exists yet. Create the first Administrator account on Staff Sign Up to approve staff.'
+      );
     }
     if (record.data.status !== 'active' || !APPROVABLE_ROLES.has(record.data.role)) {
       throw new HttpError(403, 'This staff account is not active. Contact the hospital administrator.');
@@ -951,9 +1130,8 @@ async function createStaffSession(req, res) {
   }
 
   delete profile.password;
-  profile.sessionVersion = Number.isSafeInteger(profile.sessionVersion) && profile.sessionVersion >= 0
-    ? profile.sessionVersion
-    : 0;
+  profile.sessionVersion =
+    Number.isSafeInteger(profile.sessionVersion) && profile.sessionVersion >= 0 ? profile.sessionVersion : 0;
   const staffRef = firestore.collection('staff').doc(user.uid);
   await staffRef.set(profile, { merge: true });
   if (record && record.ref.id !== user.uid) {
@@ -1011,16 +1189,22 @@ async function saveStaffAccount(req, res) {
   const staffCol = app.firestore().collection('staff');
   let targetUser = null;
   if (requestedUid) {
-    targetUser = await app.auth().getUser(requestedUid).catch((err) => {
-      if (err.code === 'auth/user-not-found') return null;
-      throw err;
-    });
+    targetUser = await app
+      .auth()
+      .getUser(requestedUid)
+      .catch((err) => {
+        if (err.code === 'auth/user-not-found') return null;
+        throw err;
+      });
   }
   if (!targetUser) {
-    targetUser = await app.auth().getUserByEmail(email).catch((err) => {
-      if (err.code === 'auth/user-not-found') return null;
-      throw err;
-    });
+    targetUser = await app
+      .auth()
+      .getUserByEmail(email)
+      .catch((err) => {
+        if (err.code === 'auth/user-not-found') return null;
+        throw err;
+      });
   }
 
   if (targetUser && targetUser.uid === user.uid) {
@@ -1059,10 +1243,12 @@ async function saveStaffAccount(req, res) {
   const currentDoc = await staffCol.doc(uid).get();
   const existingData = currentDoc.exists ? currentDoc.data() : {};
   const prefixes = { admin: 'ADM', doctor: 'DR', receptionist: 'RC', labtech: 'LT' };
-  const staffId = requestedId || existingData.staffId || existingData.id || `${prefixes[role]}-${randomInt(1000, 10000)}`;
-  const prevVersion = Number.isSafeInteger(existingData.sessionVersion) && existingData.sessionVersion >= 0
-    ? existingData.sessionVersion
-    : 0;
+  const staffId =
+    requestedId || existingData.staffId || existingData.id || `${prefixes[role]}-${randomInt(1000, 10000)}`;
+  const prevVersion =
+    Number.isSafeInteger(existingData.sessionVersion) && existingData.sessionVersion >= 0
+      ? existingData.sessionVersion
+      : 0;
   const needsSessionBump = status !== 'active' || (existingData.role && existingData.role !== role);
   const sessionVersion = needsSessionBump ? prevVersion + 1 : prevVersion;
 
@@ -1084,14 +1270,18 @@ async function saveStaffAccount(req, res) {
   await staffCol.doc(uid).set(savedProfile, { merge: true });
   const dupesByEmail = await staffCol.where('email', '==', email).get();
   const cleanupRefs = [];
-  dupesByEmail.forEach(d => {
+  dupesByEmail.forEach((d) => {
     if (d.id !== uid) cleanupRefs.push(d.ref);
   });
-  if (typeof body.documentId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(body.documentId) && body.documentId !== uid) {
+  if (
+    typeof body.documentId === 'string' &&
+    /^[A-Za-z0-9_-]{1,128}$/.test(body.documentId) &&
+    body.documentId !== uid
+  ) {
     const legacyRef = staffCol.doc(body.documentId);
-    if (!cleanupRefs.some(r => r.id === legacyRef.id)) cleanupRefs.push(legacyRef);
+    if (!cleanupRefs.some((r) => r.id === legacyRef.id)) cleanupRefs.push(legacyRef);
   }
-  await Promise.all(cleanupRefs.map(r => r.delete().catch(() => {})));
+  await Promise.all(cleanupRefs.map((r) => r.delete().catch(() => {})));
 
   await app.auth().setCustomUserClaims(uid, {
     staff: status === 'active',
@@ -1101,7 +1291,10 @@ async function saveStaffAccount(req, res) {
     sessionVersion
   });
   if (needsSessionBump) {
-    await app.auth().revokeRefreshTokens(uid).catch(() => {});
+    await app
+      .auth()
+      .revokeRefreshTokens(uid)
+      .catch(() => {});
   }
 
   sendJson(res, 200, Object.assign({ _docId: uid }, savedProfile));
@@ -1113,9 +1306,12 @@ async function endStaffSession(req, res) {
   const staffRecord = await staffRef.get();
   if (staffRecord.exists && staffRecord.data().uid === user.uid) {
     const currentVersion = staffRecord.data().sessionVersion;
-    const sessionVersion = Number.isSafeInteger(currentVersion) && currentVersion >= 0 ? currentVersion + 1 : 1;
+    const sessionVersion =
+      Number.isSafeInteger(currentVersion) && currentVersion >= 0 ? currentVersion + 1 : 1;
     await staffRef.update({ sessionVersion });
-    await app.auth().setCustomUserClaims(user.uid, Object.assign({}, user.customClaims || {}, { sessionVersion }));
+    await app
+      .auth()
+      .setCustomUserClaims(user.uid, Object.assign({}, user.customClaims || {}, { sessionVersion }));
   }
   await app.auth().revokeRefreshTokens(user.uid);
   sendJson(res, 200, { status: 'signed-out' });
@@ -1138,13 +1334,19 @@ async function createPendingStaff(req, res) {
 
   const existing = await findStaffRecord(app, user);
   if (existing) {
-    throw new HttpError(409, 'A staff registration already exists for this account. Sign in, or wait for administrator approval.');
+    throw new HttpError(
+      409,
+      'A staff registration already exists for this account. Sign in, or wait for administrator approval.'
+    );
   }
 
   const isConfiguredAdmin = getAdminEmails().has(email);
   const activateAdminAccount = async (bootstrapped) => {
     if (!user.emailVerified) {
-      await app.auth().updateUser(user.uid, { emailVerified: true }).catch(() => {});
+      await app
+        .auth()
+        .updateUser(user.uid, { emailVerified: true })
+        .catch(() => {});
     }
     const staffId = `ADM-${user.uid.slice(0, 8).toUpperCase()}`;
     const adminDoc = {
@@ -1170,12 +1372,19 @@ async function createPendingStaff(req, res) {
         let claimedStillActive = false;
         if (claimedUid && claimedUid !== user.uid) {
           const claimedDoc = await tx.get(firestore.collection('staff').doc(claimedUid));
-          if (claimedDoc.exists && claimedDoc.data().role === 'admin' && claimedDoc.data().status === 'active') {
+          if (
+            claimedDoc.exists &&
+            claimedDoc.data().role === 'admin' &&
+            claimedDoc.data().status === 'active'
+          ) {
             claimedStillActive = true;
           }
         }
         if (activeAdminExists || claimedStillActive) {
-          throw new HttpError(403, 'An active hospital administrator already exists. Register as Doctor, Receptionist, or Lab Technician for admin approval.');
+          throw new HttpError(
+            403,
+            'An active hospital administrator already exists. Register as Doctor, Receptionist, or Lab Technician for admin approval.'
+          );
         }
         tx.set(bootstrapRef, {
           claimed: true,
@@ -1205,25 +1414,32 @@ async function createPendingStaff(req, res) {
 
   if (requestedRole === 'admin') {
     if (await hasActiveAdmin(app)) {
-      throw new HttpError(403, 'An active hospital administrator already exists. Sign up as Doctor, Receptionist, or Lab Technician for administrator approval.');
+      throw new HttpError(
+        403,
+        'An active hospital administrator already exists. Sign up as Doctor, Receptionist, or Lab Technician for administrator approval.'
+      );
     }
     await activateAdminAccount(true);
     return;
   }
 
   const staffId = `PENDING-${user.uid}`;
-  await app.firestore().collection('staff').doc(user.uid).set({
-    uid: user.uid,
-    id: staffId,
-    staffId,
-    name,
-    email,
-    requestedRole,
-    role: 'pending',
-    dept: 'Pending approval',
-    status: 'pending',
-    joinedDate: new Date().toISOString().slice(0, 10)
-  });
+  await app
+    .firestore()
+    .collection('staff')
+    .doc(user.uid)
+    .set({
+      uid: user.uid,
+      id: staffId,
+      staffId,
+      name,
+      email,
+      requestedRole,
+      role: 'pending',
+      dept: 'Pending approval',
+      status: 'pending',
+      joinedDate: new Date().toISOString().slice(0, 10)
+    });
   await app.auth().setCustomUserClaims(user.uid, {});
   const adminExists = await hasActiveAdmin(app);
   sendJson(res, 201, { status: 'pending', adminExists });
@@ -1243,26 +1459,33 @@ async function registerAdmin(req, res) {
   checkAdminCodeLockout(req, email);
 
   if (await findPatientConflictForUidOrEmail(app, user.uid, email)) {
-    throw new HttpError(409, 'This email is linked to a Patient Portal account. Use an administrator email address.');
+    throw new HttpError(
+      409,
+      'This email is linked to a Patient Portal account. Use an administrator email address.'
+    );
   }
 
   const existing = await findStaffRecord(app, user);
   if (existing) {
-    throw new HttpError(409, 'A staff or admin registration already exists for this account. Sign in, or wait for approval.');
+    throw new HttpError(
+      409,
+      'A staff or admin registration already exists for this account. Sign in, or wait for approval.'
+    );
   }
 
   const isConfiguredAdmin = getAdminEmails().has(email);
   const configuredCode = envValue('ADMIN_SIGNUP_CODE');
   const matchesConfiguredCode = Boolean(
-    configuredCode
-    && inviteToken
-    && timingSafeEqualStrings(inviteToken, configuredCode)
+    configuredCode && inviteToken && timingSafeEqualStrings(inviteToken, configuredCode)
   );
 
   const finalizeActiveAdmin = async (mode) => {
     clearAdminCodeFailure(req, email);
     if (!user.emailVerified) {
-      await app.auth().updateUser(user.uid, { emailVerified: true }).catch(() => {});
+      await app
+        .auth()
+        .updateUser(user.uid, { emailVerified: true })
+        .catch(() => {});
     }
     const staffId = `ADM-${user.uid.slice(0, 8).toUpperCase()}`;
     const adminDoc = {
@@ -1347,7 +1570,11 @@ async function registerAdmin(req, res) {
       let claimedStillActive = false;
       if (claimedUid && claimedUid !== user.uid) {
         const claimedDoc = await tx.get(firestore.collection('staff').doc(claimedUid));
-        if (claimedDoc.exists && claimedDoc.data().role === 'admin' && claimedDoc.data().status === 'active') {
+        if (
+          claimedDoc.exists &&
+          claimedDoc.data().role === 'admin' &&
+          claimedDoc.data().status === 'active'
+        ) {
           claimedStillActive = true;
         }
       }
@@ -1363,7 +1590,10 @@ async function registerAdmin(req, res) {
       tx.set(staffRef, adminDoc);
     });
     if (!user.emailVerified) {
-      await app.auth().updateUser(user.uid, { emailVerified: true }).catch(() => {});
+      await app
+        .auth()
+        .updateUser(user.uid, { emailVerified: true })
+        .catch(() => {});
     }
     await app.auth().setCustomUserClaims(user.uid, {
       staff: true,
@@ -1377,18 +1607,22 @@ async function registerAdmin(req, res) {
   }
 
   const staffId = `PENDING-${user.uid}`;
-  await app.firestore().collection('staff').doc(user.uid).set({
-    uid: user.uid,
-    id: staffId,
-    staffId,
-    name,
-    email,
-    requestedRole: 'admin',
-    role: 'pending',
-    dept: 'Pending approval',
-    status: 'pending',
-    joinedDate: new Date().toISOString().slice(0, 10)
-  });
+  await app
+    .firestore()
+    .collection('staff')
+    .doc(user.uid)
+    .set({
+      uid: user.uid,
+      id: staffId,
+      staffId,
+      name,
+      email,
+      requestedRole: 'admin',
+      role: 'pending',
+      dept: 'Pending approval',
+      status: 'pending',
+      joinedDate: new Date().toISOString().slice(0, 10)
+    });
   await app.auth().setCustomUserClaims(user.uid, {});
   sendJson(res, 201, { status: 'pending', requestedRole: 'admin', adminExists: true });
 }
@@ -1400,13 +1634,17 @@ async function createAdminInvitation(req, res) {
   const token = randomBytes(24).toString('base64url');
   const tokenHash = createHash('sha256').update(token).digest('hex');
   const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
-  await app.firestore().collection('_admin_invitations').doc(tokenHash).set({
-    createdByUid: user.uid,
-    createdByEmail: user.email || '',
-    createdAt: Date.now(),
-    expiresAt,
-    usedAt: null
-  });
+  await app
+    .firestore()
+    .collection('_admin_invitations')
+    .doc(tokenHash)
+    .set({
+      createdByUid: user.uid,
+      createdByEmail: user.email || '',
+      createdAt: Date.now(),
+      expiresAt,
+      usedAt: null
+    });
   sendJson(res, 200, { token, expiresInSeconds: 24 * 60 * 60 });
 }
 
@@ -1414,27 +1652,31 @@ async function listPendingStaff(req, res) {
   const { app, decoded, user } = await verifyRequestUser(req);
   await requireAdminAuthority(app, user, decoded);
   const snapshot = await app.firestore().collection('staff').where('status', '==', 'pending').get();
-  const requests = (await Promise.all(snapshot.docs.map(async doc => {
-    const data = doc.data();
-    let authUser = null;
-    try {
-      authUser = await app.auth().getUser(data.uid || doc.id);
-    } catch (err) {
-      if (err && err.code === 'auth/user-not-found') {
-        await doc.ref.delete().catch(() => {});
-        return null;
-      }
-      authUser = null;
-    }
-    return {
-      uid: data.uid || doc.id,
-      name: data.name || '',
-      email: data.email || '',
-      requestedRole: data.requestedRole || '',
-      joinedDate: data.joinedDate || '',
-      emailVerified: Boolean(authUser && authUser.emailVerified)
-    };
-  }))).filter(Boolean);
+  const requests = (
+    await Promise.all(
+      snapshot.docs.map(async (doc) => {
+        const data = doc.data();
+        let authUser = null;
+        try {
+          authUser = await app.auth().getUser(data.uid || doc.id);
+        } catch (err) {
+          if (err && err.code === 'auth/user-not-found') {
+            await doc.ref.delete().catch(() => {});
+            return null;
+          }
+          authUser = null;
+        }
+        return {
+          uid: data.uid || doc.id,
+          name: data.name || '',
+          email: data.email || '',
+          requestedRole: data.requestedRole || '',
+          joinedDate: data.joinedDate || '',
+          emailVerified: Boolean(authUser && authUser.emailVerified)
+        };
+      })
+    )
+  ).filter(Boolean);
   sendJson(res, 200, { requests });
 }
 
@@ -1443,7 +1685,8 @@ async function updatePendingStaff(req, res, approve) {
   await requireAdminAuthority(app, user, decoded);
   const body = await readJson(req);
   const uid = typeof body.uid === 'string' ? body.uid.trim() : '';
-  if (!uid || uid.length > 128 || uid.includes('/')) throw new HttpError(400, 'A valid registration ID is required.');
+  if (!uid || uid.length > 128 || uid.includes('/'))
+    throw new HttpError(400, 'A valid registration ID is required.');
 
   const firestore = app.firestore();
   const pendingRef = firestore.collection('staff').doc(uid);
@@ -1469,7 +1712,12 @@ async function updatePendingStaff(req, res, approve) {
 
   const prefixes = { admin: 'ADM', doctor: 'DR', receptionist: 'RC', labtech: 'LT' };
   const staffId = `${prefixes[role]}-${randomInt(1000, 10000)}`;
-  const departments = { admin: 'Hospital Administration', doctor: 'General Medicine', receptionist: 'Front Desk', labtech: 'Pathology & Lab' };
+  const departments = {
+    admin: 'Hospital Administration',
+    doctor: 'General Medicine',
+    receptionist: 'Front Desk',
+    labtech: 'Pathology & Lab'
+  };
   const approvedRecord = pendingSnap.data();
   delete approvedRecord.requestedRole;
   Object.assign(approvedRecord, {
@@ -1478,9 +1726,10 @@ async function updatePendingStaff(req, res, approve) {
     role,
     dept: departments[role],
     status: 'active',
-    sessionVersion: Number.isSafeInteger(approvedRecord.sessionVersion) && approvedRecord.sessionVersion >= 0
-      ? approvedRecord.sessionVersion
-      : 0
+    sessionVersion:
+      Number.isSafeInteger(approvedRecord.sessionVersion) && approvedRecord.sessionVersion >= 0
+        ? approvedRecord.sessionVersion
+        : 0
   });
   await pendingRef.set(approvedRecord);
   await app.auth().setCustomUserClaims(uid, {
@@ -1498,7 +1747,8 @@ async function deleteStaff(req, res) {
   await requireAdminAuthority(app, user, decoded);
   const body = await readJson(req);
   const staffId = typeof body.staffId === 'string' ? body.staffId.trim() : '';
-  const requestedDocId = typeof body.documentId === 'string' && !body.documentId.includes('/') ? body.documentId.trim() : '';
+  const requestedDocId =
+    typeof body.documentId === 'string' && !body.documentId.includes('/') ? body.documentId.trim() : '';
   const requestedUid = typeof body.uid === 'string' && !body.uid.includes('/') ? body.uid.trim() : '';
   const requestedEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   if (!staffId && !requestedDocId && !requestedUid) {
@@ -1541,12 +1791,15 @@ async function deleteStaff(req, res) {
   }
 
   const resolvedStaffId = String(recordData.id || recordData.staffId || staffId || recordRef.id).trim();
-  const targetEmail = String(recordData.email || requestedEmail || '').trim().toLowerCase();
-  let uid = typeof recordData.uid === 'string' && recordData.uid
-    ? recordData.uid
-    : requestedUid;
+  const targetEmail = String(recordData.email || requestedEmail || '')
+    .trim()
+    .toLowerCase();
+  let uid = typeof recordData.uid === 'string' && recordData.uid ? recordData.uid : requestedUid;
   if (!uid && targetEmail) {
-    const byEmailUser = await app.auth().getUserByEmail(targetEmail).catch(() => null);
+    const byEmailUser = await app
+      .auth()
+      .getUserByEmail(targetEmail)
+      .catch(() => null);
     if (byEmailUser && byEmailUser.customClaims && byEmailUser.customClaims.staff !== undefined) {
       uid = byEmailUser.uid;
     } else if (byEmailUser && recordData.status !== undefined) {
@@ -1566,12 +1819,21 @@ async function deleteStaff(req, res) {
     let otherActiveAdmins = 0;
     for (const doc of allAdmins.docs) {
       const data = doc.data() || {};
-      const otherEmail = String(data.email || '').trim().toLowerCase();
-      if (doc.id === recordRef.id || (uid && (doc.id === uid || data.uid === uid)) || (targetEmail && otherEmail === targetEmail)) {
+      const otherEmail = String(data.email || '')
+        .trim()
+        .toLowerCase();
+      if (
+        doc.id === recordRef.id ||
+        (uid && (doc.id === uid || data.uid === uid)) ||
+        (targetEmail && otherEmail === targetEmail)
+      ) {
         continue;
       }
       if (data.uid) {
-        const authUser = await app.auth().getUser(data.uid).catch(() => null);
+        const authUser = await app
+          .auth()
+          .getUser(data.uid)
+          .catch(() => null);
         if (authUser && !authUser.disabled) {
           otherActiveAdmins++;
           break;
@@ -1605,10 +1867,16 @@ async function deleteStaff(req, res) {
   });
 
   if (uid) {
-    await app.auth().revokeRefreshTokens(uid).catch(() => {});
-    await app.auth().deleteUser(uid).catch((err) => {
-      if (err.code !== 'auth/user-not-found') throw err;
-    });
+    await app
+      .auth()
+      .revokeRefreshTokens(uid)
+      .catch(() => {});
+    await app
+      .auth()
+      .deleteUser(uid)
+      .catch((err) => {
+        if (err.code !== 'auth/user-not-found') throw err;
+      });
   }
 
   const batch = app.firestore().batch();
@@ -1633,16 +1901,23 @@ function routeApi(req, res, pathname) {
   }
 
   if (pathname === '/api/auth/bootstrap-status' && req.method === 'GET') {
-    Promise.resolve().then(async () => {
-      enforceRateLimit(req, 'bootstrap-status', { windowMs: 15 * 60 * 1000, maxLocal: 120, maxRemote: 30 });
-      const app = getFirebaseAdmin();
-      const hasAdmin = await hasActiveAdmin(app);
-      sendJson(res, 200, { hasAdmin, allowAdminBootstrap: !hasAdmin });
-    }).catch(err => {
-      const status = err instanceof HttpError ? err.status : 500;
-      const safeMsg = status === 503 ? 'Service temporarily unavailable.' : status >= 500 ? 'Could not inspect admin status.' : err.message;
-      sendJson(res, status, { error: safeMsg });
-    });
+    Promise.resolve()
+      .then(async () => {
+        enforceRateLimit(req, 'bootstrap-status', { windowMs: 15 * 60 * 1000, maxLocal: 120, maxRemote: 30 });
+        const app = getFirebaseAdmin();
+        const hasAdmin = await hasActiveAdmin(app);
+        sendJson(res, 200, { hasAdmin, allowAdminBootstrap: !hasAdmin });
+      })
+      .catch((err) => {
+        const status = err instanceof HttpError ? err.status : 500;
+        const safeMsg =
+          status === 503
+            ? 'Service temporarily unavailable.'
+            : status >= 500
+              ? 'Could not inspect admin status.'
+              : err.message;
+        sendJson(res, status, { error: safeMsg });
+      });
     return true;
   }
 
@@ -1669,7 +1944,7 @@ function routeApi(req, res, pathname) {
     sendJson(res, pathname.startsWith('/api/') ? 404 : 405, { error: 'API endpoint not found.' });
     return true;
   }
-  action().catch(err => {
+  action().catch((err) => {
     const status = err instanceof HttpError ? err.status : 500;
     if (status >= 500) console.error('[server] API request failed:', err.message || err);
     sendJson(res, status, { error: status >= 500 ? 'The request could not be completed.' : err.message });
@@ -1681,7 +1956,11 @@ function isAllowedStaticPath(relativePath) {
   if (!relativePath || relativePath.includes('\0') || relativePath.includes('..')) return false;
   const pathParts = relativePath.split(/[\\/]+/).filter(Boolean);
   if (pathParts.length === 0) return false;
-  if (pathParts.some(part => part.startsWith('.') || part === 'secrets' || part === 'node_modules' || part === 'tests')) {
+  if (
+    pathParts.some(
+      (part) => part.startsWith('.') || part === 'secrets' || part === 'node_modules' || part === 'tests'
+    )
+  ) {
     return false;
   }
   const baseLower = pathParts[pathParts.length - 1].toLowerCase();

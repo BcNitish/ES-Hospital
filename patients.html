@@ -382,6 +382,7 @@
   const PAGE_SIZE = 8;
 
   let isLoadingPatients = false;
+  let hasLoadedPatients = false;
 
   async function loadPatients() {
     if (isLoadingPatients) return;
@@ -390,6 +391,7 @@
     try {
       if (window.ESH_Firebase && window.ESH_Firebase.Patients) {
         allPatients = await window.ESH_Firebase.Patients.getAll();
+        hasLoadedPatients = true;
       }
       populateDeptFilter();
       renderStats();
@@ -909,7 +911,9 @@
   updatePatientDate();
 
   document.addEventListener('DOMContentLoaded', loadPatients);
-  window.addEventListener('esh-firebase-state-changed', loadPatients);
+  window.addEventListener('esh-firebase-state-changed', (e) => {
+    if (!hasLoadedPatients && e?.detail?.initialized) loadPatients();
+  });
 </script>
 </body>
 </html>

@@ -86,7 +86,11 @@
     const started = performance.now();
     let documents = 0;
     for (const collection of collections) {
-      const snap = await ESH_Firebase.db.collection(collection).limit(500).get();
+      const snap = await ESH_Firebase.withTimeout(
+        ESH_Firebase.db.collection(collection).limit(500).get(),
+        12000,
+        `Scan for ${collection} timed out.`
+      );
       documents += snap.size;
     }
     ESH_Firebase._markOnline?.();

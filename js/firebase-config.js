@@ -14,13 +14,13 @@
  * the "Firebase Connection Manager" in the UI without editing this file!
  */
 const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: "",
-  measurementId: ""
+  apiKey: '',
+  authDomain: '',
+  projectId: '',
+  storageBucket: '',
+  messagingSenderId: '',
+  appId: '',
+  measurementId: ''
 };
 
 /**
@@ -78,7 +78,11 @@ function getActiveFirebaseConfig() {
     if (custom) {
       const parsed = JSON.parse(custom);
       // If cached config in localStorage was the old placeholder, purge it so the real project is used!
-      if (parsed && (parsed.projectId === 'es-hospital-medindex' || (parsed.apiKey && parsed.apiKey.includes('Placeholder')))) {
+      if (
+        parsed &&
+        (parsed.projectId === 'es-hospital-medindex' ||
+          (parsed.apiKey && parsed.apiKey.includes('Placeholder')))
+      ) {
         localStorage.removeItem(STORAGE_KEY_FIREBASE_CONFIG);
       } else if (parsed && parsed.projectId && parsed.apiKey) {
         return parsed;
@@ -134,6 +138,7 @@ let firebaseAppInstance = null;
 let firebaseAuthInstance = null;
 let firebaseDbInstance = null;
 let firebaseStorageInstance = null;
+let _firestoreConfigured = false;
 
 async function initFirebase() {
   // Try to fetch config from server first (loads .env keys)
@@ -177,11 +182,18 @@ async function initFirebase() {
     }
     if (firebase.firestore) {
       firebaseDbInstance = firebase.firestore();
-      // Enable offline persistence if supported in current browser environment
-      try {
-        firebaseDbInstance.enablePersistence({ synchronizeTabs: true }).catch(() => {});
-      } catch (err) {
-        // Ignored: persistence may fail in multi-tab or file:// context
+      // Auto-detect long polling improves reliability in Firefox / Zen Browser and proxied networks,
+      // and avoiding multi-tab IndexedDB persistence prevents tab-lease deadlocks on navigation.
+      if (!_firestoreConfigured) {
+        try {
+          firebaseDbInstance.settings({
+            experimentalAutoDetectLongPolling: true,
+            merge: true
+          });
+          _firestoreConfigured = true;
+        } catch (err) {
+          // Ignored if Firestore settings are already initialized for this app
+        }
       }
     }
     if (firebase.storage) {
